@@ -1,0 +1,159 @@
+.workspace,
+.drawer {
+  --chat-line: #ded9cf;
+  --chat-rail: #f4f0e9;
+  --chat-paper: #fffefb;
+  --chat-ink: #28251f;
+  --chat-muted: #625d53;
+  --chat-user: #f9ecd3;
+  --chat-accent: #80501d;
+}
+
+:global([data-theme="dark"]) .workspace,
+:global([data-theme="dark"]) .drawer {
+  --chat-line: #454039;
+  --chat-rail: #211f1c;
+  --chat-paper: #1b1a18;
+  --chat-ink: #f4f0e8;
+  --chat-muted: #bcb5aa;
+  --chat-user: #392e20;
+  --chat-accent: #efbc73;
+}
+
+.workspace { min-width: 0; }
+.heading {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 32px;
+  margin: 0 0 .6rem;
+  color: var(--chat-accent);
+}
+
+.heading h1 {
+  margin: 0;
+  color: var(--chat-ink);
+  font-size: clamp(1.05rem, 1.6vw, 1.4rem);
+  line-height: 1.25;
+  font-weight: 620;
+  letter-spacing: -.025em;
+}
+
+.surface {
+  height: calc(100dvh - 9rem);
+  min-height: 380px;
+  border-radius: 18px;
+  border-color: var(--chat-line);
+  background: var(--chat-paper);
+}
+.grid { border-radius: 14px; color: var(--chat-ink); background: var(--chat-paper); }
+.history { border-right: 1px solid var(--chat-line); background: var(--chat-rail); }
+.drawer { border: 1px solid var(--chat-line); padding-bottom: env(safe-area-inset-bottom); }
+.historyTitle { color: var(--chat-ink); font-size: .9rem; font-weight: 650; }
+.history [aria-current="page"] { border-color: var(--chat-line); background: var(--chat-user); color: var(--chat-ink); }
+.history [role="group"] button[aria-pressed="true"] { color: var(--chat-accent); }
+
+.transcript {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(.8rem, 2.2vw, 1.8rem);
+  scrollbar-gutter: stable;
+}
+
+.empty { width: 100%; max-width: 48rem; margin-inline: auto; }
+.intro {
+  padding: clamp(1rem, 2.3vw, 2rem);
+  border-radius: 14px;
+  color: #f7f2e9;
+  background: linear-gradient(115deg, #211f1b 32%, #332c21);
+}
+.intro svg { color: #f1bd75; }
+.intro h2 {
+  margin: .65rem 0 .4rem;
+  color: inherit;
+  font-size: clamp(1.6rem, 3.25vw, 3.2rem);
+  font-weight: 620;
+  letter-spacing: -.05em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.intro p { color: #d0c8bb; font-size: .9rem; line-height: 1.55; }
+.prompts { display: grid; gap: .55rem; margin-top: .7rem; }
+.prompt {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .65rem;
+  width: 100%;
+  padding: .85rem 1rem;
+  text-align: start;
+  border: 1px solid var(--chat-line);
+  border-radius: 12px;
+  background: var(--chat-paper);
+}
+.prompt strong { display: block; color: var(--chat-ink); font-size: .9rem; line-height: 1.45; }
+.prompt span span { display: block; margin-top: .3rem; color: var(--chat-muted); font-size: .8rem; line-height: 1.5; }
+.prompt svg { flex-shrink: 0; color: var(--chat-accent); margin-top: .2rem; }
+.prompt:hover { border-color: var(--chat-accent); }
+.prompt:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
+
+.userMessage,
+.agentMessage { overflow-wrap: anywhere; color: var(--chat-ink); }
+.userMessage {
+  width: fit-content;
+  max-width: min(85%, 42rem);
+  margin-left: auto;
+  padding: .8rem 1rem;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--chat-user);
+  font-size: .875rem;
+}
+.agentMessage {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: .9rem 1rem 1rem;
+  border: 1px solid var(--chat-line);
+  border-top: 2px solid var(--chat-accent);
+  border-radius: 4px 14px 14px;
+  background: var(--chat-paper);
+}
+.agentMessage > div:first-child > span:first-child { color: var(--chat-accent); }
+
+.composerDock {
+  flex-shrink: 0;
+  min-width: 0;
+  padding: .7rem clamp(.65rem, 1.4vw, 1.1rem) max(.7rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--chat-line);
+  background: var(--chat-rail);
+}
+.composerDock form {
+  border-color: var(--chat-line);
+  background: var(--chat-paper);
+  box-shadow: none;
+}
+.composerDock form:focus-within { border-color: var(--chat-accent); }
+.composerDock form button[type="submit"] {
+  padding: 0;
+  border: 1px solid #ca9650;
+  background: #eab56c;
+  color: #231c13;
+}
+.composerDock form button[type="submit"]:hover:enabled { background: #f4c686; }
+.composerDock :global(#agent-model) { max-width: min(220px, 100%); }
+
+@media (min-width: 640px) {
+  .prompts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 639px) {
+  .surface { height: calc(100dvh - 8.5rem); min-height: 350px; }
+  .transcript { scrollbar-gutter: auto; }
+  .intro p { font-size: .84rem; }
+  .composerDock textarea { min-height: 44px; }
+}
+
+@media (max-height: 550px) {
+  .surface { min-height: 360px; }
+}

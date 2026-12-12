@@ -89,8 +89,12 @@ export function ModelUpgradePreview({ locale, catalog }: { locale: Locale; catal
   const alias = catalog?.models.find((item) => item.id === FLASH_ALIAS_ID) ?? null;
 
   const contextWindow = compactTokens(model?.capabilities.max_context_tokens);
-  const input = model?.pricing?.official.input;
-  const output = model?.pricing?.official.output;
+  const rates = model?.pricing?.final;
+  const hasGatewayRates = Boolean(rates?.input && rates.output);
+  const prices = hasGatewayRates ? rates : model?.pricing?.official;
+  const input = prices?.input;
+  const output = prices?.output;
+  const rateLabel = hasGatewayRates ? copy.preview.priceLabel : copy.preview.listPriceLabel;
   const currency = model?.pricing?.currency ?? "USD";
   const symbol = currency === "USD" ? "$" : currency === "CNY" ? "¥" : `${currency} `;
   const priceReviewed = model?.pricing?.status === "active" && Boolean(input && output);
@@ -175,7 +179,7 @@ export function ModelUpgradePreview({ locale, catalog }: { locale: Locale; catal
             <DataRow label={copy.preview.upstreamLabel} value={model?.provider_model_id || FLASH_MODEL_ID} />
             <DataRow label={copy.preview.contextLabel} value={contextWindow ?? copy.preview.contextUnavailable} />
             <DataRow
-              label={`${copy.preview.priceLabel} (${copy.preview.inputLabel} / ${copy.preview.outputLabel})`}
+              label={`${rateLabel} (${copy.preview.inputLabel} / ${copy.preview.outputLabel})`}
               value={priceReviewed && input && output ? `${symbol}${input.amount} / ${symbol}${output.amount} ${copy.preview.perMillion}` : copy.preview.priceUnavailable}
             />
             {alias ? <DataRow label={copy.preview.aliasTitle} value={FLASH_ALIAS_ID} /> : null}

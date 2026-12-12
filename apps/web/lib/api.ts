@@ -1,3 +1,4 @@
+import { accountReturnPath } from "@/lib/account-return";
 import type { IntegrationRow, PositionRow, SignalRow, StrategyRow } from "@/components/puregamma";
 import { defaultLocale, stripLocale, type Locale } from "@/i18n/routing";
 import { requiresAuthentication } from "@/lib/route-access";
@@ -201,8 +202,7 @@ export async function internalAdminLogin(username: string, password: string) {
 }
 
 export async function googleLogin(locale: Locale = defaultLocale) {
-  const requested = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("returnTo");
-  const returnTo = requested?.startsWith("/") && !requested.startsWith("//") ? requested : `/${locale}/chat`;
+  const returnTo = accountReturnPath() ?? `/${locale}/chat`;
   const response = await fetch(`${await resolveApiUrl()}/auth/google/authorize?return_to=${encodeURIComponent(returnTo)}`, {
     headers: { "Content-Type": "application/json", "X-PG-Locale": locale },
     credentials: "include",
@@ -320,7 +320,7 @@ export async function getCaptchaPuzzle(): Promise<CaptchaPuzzle> {
 export async function emailRegister(email: string, password: string, name: string, locale: Locale = defaultLocale, captcha: CaptchaPayload = {}) {
   return requestStrict<AuthResponse & { message?: string }>("/auth/email/register", {
     method: "POST",
-    body: JSON.stringify({ email, password, name, locale, ...captcha })
+    body: JSON.stringify({ email, password, name: name.trim() || undefined, locale, ...captcha })
   });
 }
 

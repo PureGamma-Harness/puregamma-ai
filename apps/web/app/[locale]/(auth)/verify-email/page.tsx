@@ -1,17 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { BrandLockup } from "@/components/brand-lockup";
+import { AccountLink, EmailField } from "../account-fields";
+import styles from "../auth.module.css";
 import { useRouter } from "next/navigation";
 import { Loader2, CheckCircle, XCircle } from "lucide-react";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { emailVerify, resendVerificationEmail } from "@/lib/api";
-import { withLocale } from "@/i18n/routing";
 import { t } from "@/lib/translations";
 import { Button } from "@/components/ui";
-
-
 
 export default function VerifyEmailPage() {
   const locale = useLocale();
@@ -56,63 +53,39 @@ export default function VerifyEmailPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-6 text-center">
-        <div className="text-center">
-          <Link href={withLocale(locale, "/")} className="inline-flex items-center text-text-pg">
-            <BrandLockup />
-          </Link>
-          <h1 className="mt-6 text-2xl font-semibold">{t(locale, "common.auth.verifyEmailTitle")}</h1>
-        </div>
-
-        <div className="space-y-4 border border-border-pg bg-bg-panel p-6 rounded-2xl">
-          {status === "loading" ? (
-            <div className="flex flex-col items-center gap-3 py-4">
-              <Loader2 className="h-8 w-8 animate-spin text-text-pg-muted" />
-              <p className="text-sm text-text-pg-muted">{t(locale, "common.auth.verifyEmailDescription")}</p>
+    <section className={styles.card}>
+      <h1>{t(locale, "common.auth.verifyEmailTitle")}</h1>
+      <div className={styles.body} aria-live="polite">
+        {status === "loading" ? (
+          <div className={styles.status}>
+            <Loader2 className="h-8 w-8 animate-spin" aria-hidden />
+            <p className={styles.notice}>{t(locale, "common.auth.verifyEmailDescription")}</p>
+          </div>
+        ) : status === "success" ? (
+          <div className={styles.status}>
+            <CheckCircle size={30} aria-hidden />
+            <p className={styles.notice}>{t(locale, "common.auth.verifyEmailSuccess")}</p>
+            <p className={styles.helper}>{zh ? "即将跳转到对话…" : "Redirecting to chat…"}</p>
+          </div>
+        ) : resent ? (
+          <p className={styles.notice}>{t(locale, "common.auth.verificationResent")}</p>
+        ) : (
+          <form onSubmit={handleResend} className={styles.form}>
+            <div className={styles.status}>
+              <XCircle size={30} aria-hidden />
+              <p className={styles.error}>{errorMessage}</p>
             </div>
-          ) : status === "success" ? (
-            <div className="flex flex-col items-center gap-3 py-4">
-              <CheckCircle className="h-8 w-8 text-status-positive" />
-              <p className="text-sm text-text-pg">{t(locale, "common.auth.verifyEmailSuccess")}</p>
-              <p className="text-xs text-text-pg-muted">{zh ? "即将跳转到控制台..." : "Redirecting to chat..."}</p>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 py-4">
-              <XCircle className="h-8 w-8 text-status-negative" />
-              <p className="text-sm text-status-negative">{errorMessage}</p>
-              {!resent ? (
-                <form onSubmit={handleResend} className="flex w-full flex-col items-center gap-3">
-                  <input
-                    type="email"
-                    value={resendEmail}
-                    onChange={(e) => setResendEmail(e.target.value)}
-                    placeholder={t(locale, "common.auth.emailPlaceholder")}
-                    className="w-full border border-border-pg bg-bg-panel-muted px-3 py-2 text-sm text-text-pg placeholder:text-text-pg-dim outline-none focus:border-border-pg-strong rounded-lg"
-                    required
-                  />
-                  <Button variant="secondary"
-                    type="submit"
-                    disabled={resending || !resendEmail}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50 rounded-lg"
-                  >
-                    {resending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                    {t(locale, "common.auth.resendVerification")}
-                  </Button>
-                </form>
-              ) : (
-                <p className="text-sm text-text-pg">{t(locale, "common.auth.verificationResent")}</p>
-              )}
-            </div>
-          )}
-        </div>
-
-        <p className="text-center text-sm text-text-pg-muted">
-          <Link href={withLocale(locale, "/login")} className="font-medium text-text-pg underline underline-offset-2">
-            {t(locale, "common.auth.signInLink")}
-          </Link>
-        </p>
+            <EmailField locale={locale} value={resendEmail} onChange={setResendEmail} />
+            <Button variant="primary" type="submit" disabled={resending || !resendEmail}>
+              {resending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              {t(locale, "common.auth.resendVerification")}
+            </Button>
+          </form>
+        )}
       </div>
-    </div>
+      <footer className={styles.footer}>
+        <AccountLink locale={locale} to="/login">{t(locale, "common.auth.signInLink")}</AccountLink>
+      </footer>
+    </section>
   );
 }

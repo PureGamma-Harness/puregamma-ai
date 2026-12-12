@@ -1,5 +1,6 @@
 "use client";
 
+import { accountReturnPath } from "@/lib/account-return";
 import { useState } from "react";
 import { Loader2, Wallet } from "lucide-react";
 import type { Locale } from "@/i18n/routing";
@@ -64,8 +65,7 @@ export function WalletLoginButtons({ locale, onError }: { locale: Locale; onErro
         params: [message, address],
       })) as string;
       await verifyWallet(address, signature, kind);
-      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-      window.location.href = returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : `/${locale}/chat`;
+      window.location.href = accountReturnPath() ?? `/${locale}/chat`;
     } catch (err) {
       const apiError = extractApiError(err);
       const code = (err as { code?: number } | null)?.code;

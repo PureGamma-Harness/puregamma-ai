@@ -1,0 +1,89 @@
+.account {
+  --line: #ddd5c8;
+  --paper: #fffdf8;
+  --ink: #29251f;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+:global([data-theme="dark"]) .account {
+  --line: #484239;
+  --paper: #23211c;
+  --ink: #f5f1e8;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  background: #201e1a;
+  color: #f8f3e9;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  border-radius: 1.25rem;
+}
+
+.header p, .header nav, .header a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  font-size: .88rem;
+}
+
+.header p { color: #efbe72; }
+.header h1 {
+  margin-top: .75rem;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  font-weight: 620;
+  letter-spacing: -.04em;
+  line-height: 1.1;
+}
+
+.header a {
+  min-height: 44px;
+  padding: .6rem 1rem;
+  border: 1px solid #706552;
+  border-radius: 999px;
+}
+.header a:hover, .header a:focus-visible { border-color: #efbe72; color: #efbe72; }
+
+.account section {
+  scroll-margin-top: 5rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: none;
+}
+.account h2 { font-size: 1.12rem; font-weight: 620; }
+.quota, .passwords {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.quota > div { border-top: 1px solid var(--line); padding-top: .8rem; }
+.quota dt, .passwords label { font-size: .84rem; }
+.quota dd {
+  margin-top: .4rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.passwords {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: end;
+  max-width: 59rem;
+}
+.passwords label { display: block; margin-bottom: .4rem; }
+.account input { min-height: 44px; }
+.account input:focus-visible { outline: 2px solid #b78237; outline-offset: 2px; }
+.passwords button[type="submit"] {
+  background: #efbe72;
+  color: #261c0e;
+  min-height: 44px;
+  justify-self: start;
+}

@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151411">
+  <meta name="description" content="在 PureGamma OmniRoute 使用会员 Credits 与模型对话，或创建 API 密钥，将模型接入你的应用。">
+  <title>OmniRoute · PureGamma</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #151411;
+      --panel: #211f1b;
+      --low: #191815;
+      --line: #413d34;
+      --text: #f5f1e8;
+      --muted: #beb8ac;
+      --gold: #efbe72;
+      --ink: #261d10;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.65 var(--sans); }
+    button, input, textarea, select { font: inherit; }
+    a { color: inherit; text-decoration: none; }
+    button, select { cursor: pointer; }
+    button { color: inherit; }
+    button:disabled { opacity: .55; cursor: wait; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+    [hidden] { display: none !important; }
+    .wrap { width: min(1184px, calc(100% - 72px)); margin-inline: auto; }
+    .top { border-bottom: 1px solid var(--line); }
+    .bar, .brand, .links, .button, .tabs, .tab, .card-head, .editor-foot, .plan, .api-actions, .code-bar, .footer {
+      display: flex; align-items: center;
+    }
+    .bar { min-height: 70px; justify-content: space-between; gap: 20px; }
+    .brand { gap: 10px; font: 650 22px/1 Arial, sans-serif; letter-spacing: -.065em; }
+    .brand-glyph { display: inline-flex; gap: 3px; transform: skew(-22deg); color: var(--gold); margin: 0 3px; }
+    .brand-glyph i { width: 5px; height: 21px; border-radius: 1px; background: currentColor; }
+    .brand-glyph i:first-child { height: 13px; align-self: flex-end; }
+    .brand-glyph i:last-child { height: 16px; }
+    .links { gap: 24px; font-size: 14px; }
+    .links a, .text-link { min-height: 44px; display: inline-flex; align-items: center; }
+    .links a:hover, .text-link:hover, .footer a:hover { color: var(--gold); }
+    .links .register { min-height: 38px; padding: 0 16px; border: 1px solid #686253; border-radius: 99px; }
+    .hero { position: relative; isolation: isolate; border-bottom: 1px solid var(--line); overflow: hidden; }
+    .hero-inner { min-height: 303px; display: flex; flex-direction: column; justify-content: center; padding-block: 48px; }
+    .hero h1 { margin: 0; font: 500 clamp(64px, 7.8vw, 112px)/.95 Arial, sans-serif; letter-spacing: -.09em; }
+    .hero h1 em { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.09em; color: var(--gold); }
+    .hero p { color: #d2cbbd; font-size: clamp(15px, 1.5vw, 19px); margin: 23px 0 0; max-width: 33em; }
+    .sculpture { position: absolute; z-index: -1; inset: 0 0 0 48%; overflow: hidden; pointer-events: none; }
+    .sculpture::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 58% 50%, #64492b 0%, #332a20 30%, transparent 70%); opacity: .65; }
+    .ribbon { position: absolute; left: 51%; top: 53%; width: 390px; height: 110px; transform: translate(-50%,-50%) rotate(-15deg); }
+    .ribbon i { position: absolute; inset: 0; border: 1px solid #dbab6d; border-radius: 50%; transform: rotate(calc(var(--n) * 4.5deg)) scaleX(calc(.76 + var(--n) * .012)); }
+    .ribbon i:nth-child(3n) { border-color: #87653e; }
+    .ribbon i:nth-child(4n) { border-color: #f1c895; }
+    .workspace { padding-block: 32px 52px; }
+    .tabs { flex-wrap: wrap; gap: 3px; width: fit-content; max-width: 100%; margin-bottom: 20px; padding: 4px; background: #201e19; border: 1px solid var(--line); border-radius: 99px; }
+    .tab { min-height: 44px; gap: 8px; justify-content: center; padding: 0 20px; border: none; border-radius: 99px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 650; }
+    .tab[aria-selected=true] { color: var(--ink); background: var(--gold); }
+    .tab:hover[aria-selected=false] { color: var(--text); background: #302d26; }
+    .chat-icon { width: 14px; height: 11px; border: 1.5px solid currentColor; border-radius: 4px; position: relative; }
+    .chat-icon::after { content: ""; position: absolute; left: 2px; bottom: -3px; height: 4px; width: 4px; border-left: 1.5px solid currentColor; transform: skew(-20deg); }
+    .code-icon { font: bold 14px/1 var(--mono); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(285px, .85fr); gap: 16px; align-items: start; }
+    .card { min-width: 0; padding: clamp(22px, 3vw, 37px); border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
+    .card-head { justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px 16px; }
+    .card h2, .card h3 { margin: 0; font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -.04em; line-height: 1.35; }
+    .card h3 { font-size: 22px; }
+    .intro { margin: 8px 0 24px; color: var(--muted); }
+    .field { display: block; margin: 0 0 7px; color: #e0d8ca; font-size: 13px; font-weight: 600; }
+    select, textarea { width: 100%; color: var(--text); border: 1px solid #514b3f; background: var(--low); border-radius: 9px; }
+    select { height: 45px; padding: 0 12px; margin-bottom: 16px; }
+    textarea { display: block; padding: 12px 14px; min-height: 90px; resize: vertical; }
+    textarea::placeholder { color: #a39c8f; }
+    .editor-foot { justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; }
+    .button { justify-content: center; width: fit-content; min-height: 44px; gap: 12px; padding: 8px 16px; border: 1px solid #565044; border-radius: 8px; background: transparent; font-weight: 650; font-size: 14px; }
+    .button:hover:enabled, a.button:hover { border-color: var(--gold); }
+    .gold { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+    .gold:hover:enabled, a.gold:hover { background: #f8cb88; }
+    .status { color: var(--muted); font-size: 13px; }
+    .status:not(:empty) { display: block; }
+    .answer:not(:empty) { margin: 20px 0 0; padding: 17px; border: 1px solid var(--line); border-radius: 10px; background: var(--low); }
+    .answer { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    .plans { padding-top: 4px; }
+    .plan { width: 100%; gap: 12px; padding: 14px 0; background: transparent; border: none; border-bottom: 1px solid var(--line); text-align: left; }
+    .plan:hover:enabled .plan-name, .plan:hover:enabled .plan-arrow { color: var(--gold); }
+    .plan-name { font: 520 22px/1.2 Arial, sans-serif; }
+    .price { margin-left: auto; color: var(--text); font: 500 16px/1.5 var(--mono); }
+    .price small { color: var(--muted); font: 12px var(--sans); }
+    .plan-arrow { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #555042; font-family: Arial, sans-serif; }
+    .billing { display: flex; align-items: center; flex-wrap: wrap; margin-top: 12px; gap: 0 10px; font-size: 13px; }
+    .text-link { color: var(--gold); gap: 6px; }
+    .api-grid { grid-template-columns: minmax(260px,.8fr) minmax(0,1.2fr); align-items: stretch; }
+    .api-actions { align-items: flex-start; flex-wrap: wrap; gap: 8px 16px; }
+    .code-card { background: #111210; min-width: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+    .code-bar { justify-content: space-between; flex-wrap: wrap; gap: 0 12px; padding: 6px 18px; border-bottom: 1px solid var(--line); font: 14px var(--mono); }
+    .languages { display: flex; gap: 16px; }
+    .languages button { min-height: 44px; padding: 0; font: inherit; color: var(--muted); background: transparent; border: none; border-bottom: 2px solid transparent; }
+    .languages button[aria-pressed="true"] { color: var(--gold); border-color: currentColor; }
+    .quick-links { display: flex; gap: 6px 24px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 22px; font-size: 14px; }
+    .quick-links a { display: inline-flex; align-items: center; min-height: 44px; }
+    .quick-links a:hover { color: var(--gold); }
+    .workspace [role="tabpanel"] { scroll-margin-top: 94px; }
+    .copy { min-height: 44px; border: 0; background: transparent; color: var(--gold); font: 13px var(--sans); }
+    .code-card pre { margin: 0; padding: 20px; overflow: auto; max-width: 100%; font: 13px/1.85 var(--mono); color: #e2dcd2; }
+    .code-card code { font: inherit; }
+    .syntax { color: #eac38d; }
+    .api-note { margin: 20px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .footer { flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 20px 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+    .footer a { display: inline-flex; align-items: center; min-height: 44px; }
+    .noscript { color: var(--gold); }
+    @media (max-width: 800px) {
+      .wrap { width: calc(100% - 40px); }
+      .hero-inner { min-height: 265px; }
+      .sculpture { inset-inline-start: 50%; }
+      .ribbon { width: 270px; height: 80px; }
+      .grid, .api-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .wrap { width: calc(100% - 32px); }
+      .bar { min-height: 59px; gap: 10px; }
+      .brand { font-size: 19px; }
+      .links { gap: 14px; font-size: 13px; }
+      .links .register { min-height: 44px; padding: 0 12px; }
+      .hero-inner { min-height: 216px; padding-block: 34px; }
+      .hero h1 { font-size: clamp(56px, 14vw, 80px); }
+      .hero p { width: 75%; margin: 18px 0 0; }
+      .sculpture { inset-inline-start: 56%; opacity: .5; mask-image: linear-gradient(to right, transparent, #000 40%); }
+      .ribbon { left: 85%; width: 230px; height: 70px; }
+      .workspace { padding-block: 20px 32px; }
+      .tabs { margin-bottom: 14px; }
+      .tab { padding-inline: 16px; }
+      .card { padding: 20px; border-radius: 14px; }
+      .code-card { border-radius: 14px; }
+      .code-bar { padding: 4px 12px; font-size: 12px; }
+      .languages { gap: 10px; }
+      .quick-links { gap: 4px 16px; }
+    }
+    @media (max-width: 365px) {
+      .links { gap: 8px; }
+      .links .register { padding-inline: 9px; }
+      .brand { font-size: 17px; gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="/omniroute" aria-label="PureGamma OmniRoute 首页"><span class="brand-glyph" aria-hidden="true"><i></i><i></i><i></i></span>PureGamma</a>
+      <nav class="links" aria-label="主导航">
+        <a href="/zh/api">API 文档</a>
+        <a href="/zh/login?returnTo=%2Fomniroute">登录</a>
+        <a class="register" href="/zh/signup">注册 <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap hero-inner">
+        <h1>Omni<em>Route</em></h1>
+        <p>在浏览器里与模型对话，或通过统一 API 将模型接入你的应用。</p>
+      </div>
+      <div class="sculpture" aria-hidden="true"><div class="ribbon">
+        <i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i>
+        <i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i>
+        <i style="--n:10"></i><i style="--n:11"></i><i style="--n:12"></i><i style="--n:13"></i><i style="--n:14"></i>
+        <i style="--n:15"></i><i style="--n:16"></i><i style="--n:17"></i><i style="--n:18"></i><i style="--n:19"></i>
+        <i style="--n:20"></i><i style="--n:21"></i><i style="--n:22"></i><i style="--n:23"></i><i style="--n:24"></i>
+      </div></div>
+    </div>
+    <div class="wrap workspace">
+      <div class="tabs" role="tablist" aria-label="使用方式">
+        <a class="tab" id="chat-tab" href="#member-chat" role="tab" aria-controls="member-chat" aria-selected="true"><span class="chat-icon" aria-hidden="true"></span>会员对话</a>
+        <a class="tab" id="api-tab" href="#developer-api" role="tab" aria-controls="developer-api" aria-selected="false"><span class="code-icon" aria-hidden="true">&lt;/&gt;</span>开发者 API</a>
+      </div>
+      <section class="grid" id="member-chat" role="tabpanel" aria-labelledby="chat-tab">
+        <div class="card">
+          <div class="card-head"><h2>发起对话</h2></div>
+          <p class="intro">自动模式会按问题类型选择模型。你也可以指定一个模型。</p>
+          <form id="chat">
+            <label class="field" for="model">对话模型</label>
+            <select id="model"><option value="auto">自动选择</option></select>
+            <label class="field" for="question">你的问题</label>
+            <textarea id="question" rows="3" maxlength="12000" required placeholder="输入想让模型回答的问题…"></textarea>
+            <div class="editor-foot">
+              <small class="status" id="status" role="status"></small>
+              <button class="button gold" id="send" disabled>发送问题 <span aria-hidden="true">↗</span></button>
+            </div>
+            <noscript><p class="noscript">请启用 JavaScript 以加载模型及发送问题。</p></noscript>
+          </form>
+          <pre class="answer" id="answer" aria-live="polite"></pre>
+        </div>
+        <aside class="card" aria-labelledby="membership-title">
+          <h3 id="membership-title">会员订阅</h3>
+          <p class="intro">对话使用月度订阅的 Credits。选择套餐后将前往 Stripe 结账。</p>
+          <div class="plans">
+            <button class="plan" type="button" data-plan="Pro" aria-label="订阅 Pro，每月 29.90 美元"><span class="plan-name">Pro</span><span class="price">$29.90 <small>/ 月</small></span><span class="plan-arrow" aria-hidden="true">↗</span></button>
+            <button class="plan" type="button" data-plan="Max" aria-label="订阅 Max，每月 199 美元"><span class="plan-name">Max</span><span class="price">$199 <small>/ 月</small></span><span class="plan-arrow" aria-hidden="true">↗</span></button>
+          </div>
+          <div class="billing">
+            <a class="text-link" href="/zh/pricing">比较套餐</a>
+            <a class="text-link" href="/zh/billing">管理订阅 <span aria-hidden="true">→</span></a>
+            <small class="status" id="checkout" role="status"></small>
+          </div>
+        </aside>
+      </section>
+      <section class="grid api-grid" id="developer-api" role="tabpanel" aria-labelledby="api-tab">
+        <div class="card">
+          <h2>接入模型 API</h2>
+          <p class="intro">选择美元充值金额，到账后创建密钥。从模型目录选择模型 ID，即可发起调用。</p>
+          <div class="api-actions">
+            <a class="button gold" href="/zh/gateway#keys">管理 API 密钥 <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="/zh/api">模型目录与调用说明 <span aria-hidden="true">→</span></a>
+          </div>
+          <p class="api-note">API 按用量从预付余额扣费。运行示例前，请在本地设置 <code>PUREGAMMA_API_KEY</code> 环境变量。</p>
+          <nav class="quick-links" aria-label="API 控制台">
+            <a href="/zh/gateway#wallet">余额充值 ↗</a>
+            <a href="/zh/gateway#usage">用量与请求 ↗</a>
+          </nav>
+        </div>
+        <div class="code-card">
+          <div class="code-bar">
+            <div class="languages" role="group" aria-label="调用示例语言">
+              <button type="button" aria-pressed="true">cURL</button>
+              <button type="button" aria-pressed="false">Python</button>
+              <button type="button" aria-pressed="false">JavaScript</button>
+            </div>
+            <button type="button" class="copy" id="copy" aria-live="polite">复制示例</button>
+          </div>
+          <pre tabindex="0" aria-label="cURL 调用示例，可横向滚动"><code id="example"><span class="syntax">curl</span> -sS https://api.puregamma.ai/v1/chat/completions \
+  -H "Authorization: Bearer $PUREGAMMA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-flash",
+    "messages": [{"role": "user", "content": "你好"}]
+  }'</code></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap footer">
+    <a href="https://app.puregamma.ai/zh">PureGamma AI 研究工作台 ↗</a>
+    <a href="/zh/api">模型目录与 API 文档 <span aria-hidden="true">↗</span></a>
+  </footer>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    function selectTab(tab) {
+      for (const item of tabs) {
+        const active = item === tab;
+        item.setAttribute('aria-selected', String(active));
+        item.tabIndex = active ? 0 : -1;
+        byId(item.getAttribute('aria-controls')).hidden = !active;
+      }
+    }
+    function syncLocation() {
+      selectTab(tabs.find(tab => tab.hash === location.hash) || tabs[0]);
+    }
+    function openTab(tab) {
+      if (location.hash !== tab.hash) history.pushState(null, '', tab.hash);
+      selectTab(tab);
+    }
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openTab(tab);
+      });
+      tab.addEventListener('keydown', event => {
+        if (event.key === ' ') {
+          event.preventDefault();
+          openTab(tab);
+          return;
+        }
+        const nextTab = {
+          ArrowLeft: tabs[(index + tabs.length - 1) % tabs.length],
+          ArrowRight: tabs[(index + 1) % tabs.length],
+          Home: tabs[0],
+          End: tabs[tabs.length - 1]
+        }[event.key];
+        if (!nextTab) return;
+        event.preventDefault();
+        nextTab.focus();
+        openTab(nextTab);
+      });
+    }
+    syncLocation();
+    window.addEventListener('popstate', syncLocation);
+    window.addEventListener('hashchange', syncLocation);
+
+    const example = byId('example');
+    const samples = {
+      cURL: example.textContent,
+      Python: `import json
+import os
+from urllib.request import Request, urlopen
+
+payload = {
+    "model": "deepseek-flash",
+    "messages": [{"role": "user", "content": "你好"}],
+}
+request = Request(
+    "https://api.puregamma.ai/v1/chat/completions",
+    data=json.dumps(payload).encode(),
+    headers={
+        "Authorization": "Bearer " + os.environ["PUREGAMMA_API_KEY"],
+        "Content-Type": "application/json",
+    },
+)
+with urlopen(request) as response:
+    print(json.load(response)["choices"][0]["message"]["content"])`,
+      JavaScript: `// Node.js 18+ · .mjs
+const response = await fetch(
+  "https://api.puregamma.ai/v1/chat/completions",
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + process.env.PUREGAMMA_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "deepseek-flash",
+      messages: [{ role: "user", content: "你好" }]
+    })
+  }
+);
+if (!response.ok) throw new Error(await response.text());
+const data = await response.json();
+console.log(data.choices[0].message.content);`
+    };
+    const languages = document.querySelectorAll('.languages button');
+    for (const language of languages) {
+      language.addEventListener('click', () => {
+        for (const item of languages) item.setAttribute('aria-pressed', String(item === language));
+        example.textContent = samples[language.textContent];
+        example.parentElement.scrollLeft = 0;
+        example.parentElement.setAttribute('aria-label', language.textContent + ' 调用示例，可横向滚动');
+        byId('copy').textContent = '复制示例';
+      });
+    }
+    byId('copy').addEventListener('click', async () => {
+      const button = byId('copy');
+      try {
+        await navigator.clipboard.writeText(byId('example').textContent);
+        button.textContent = '已复制';
+      } catch {
+        const selection = window.getSelection();
+        const range = new Range();
+        range.selectNodeContents(byId('example'));
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = '示例已选中，请手动复制';
+      }
+    });
+
+    async function loadModels() {
+      byId('status').textContent = '正在读取模型…';
+      try {
+        const response = await fetch('/omniroute/models');
+        if (!response.ok) throw new Error();
+        const { models } = await response.json();
+        if (!Array.isArray(models) || !models.length) throw new Error();
+        for (const model of models) byId('model').add(new Option(model, model));
+        byId('send').disabled = false;
+        byId('status').textContent = '';
+      } catch {
+        byId('status').textContent = '暂时无法加载可用模型，请刷新后重试。';
+      }
+    }
+
+    const plans = document.querySelectorAll('[data-plan]');
+    for (const button of plans) {
+      button.addEventListener('click', async () => {
+        for (const plan of plans) plan.disabled = true;
+        byId('checkout').textContent = '正在准备结账…';
+        try {
+          const response = await fetch('https://api.puregamma.ai/billing/create-checkout-session', {
+            method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plan_name: button.dataset.plan })
+          });
+          if (response.status === 401) {
+            location.assign('/zh/login?returnTo=%2Fomniroute');
+            return;
+          }
+          if (!response.ok) throw new Error();
+          const data = await response.json();
+          const url = new URL(data.checkout_url);
+          if (url.origin !== 'https://checkout.stripe.com') throw new Error();
+          location.assign(url.href);
+        } catch {
+          byId('checkout').textContent = '暂时无法打开 Stripe 结账页，请稍后重试。';
+        } finally {
+          for (const plan of plans) plan.disabled = false;
+        }
+      });
+    }
+
+    byId('chat').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (byId('send').disabled) return;
+      byId('send').disabled = true;
+      byId('answer').textContent = '';
+      byId('status').textContent = '正在生成回答…';
+      try {
+        const response = await fetch('/omniroute/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: byId('model').value, question: byId('question').value })
+        });
+        if (response.status === 401) throw new Error('请先登录，再发送问题。');
+        const data = await response.json();
+        if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '请求失败，请稍后重试。');
+        byId('answer').textContent = data.answer;
+        byId('status').textContent = data.model + ' · ' + data.credits + ' Credits';
+      } catch (error) {
+        byId('status').textContent = error.message || '请求失败，请稍后重试。';
+      } finally {
+        byId('send').disabled = false;
+      }
+    });
+    loadModels();
+  </script>
+</body>
+</html>

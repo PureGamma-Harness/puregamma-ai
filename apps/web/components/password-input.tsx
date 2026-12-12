@@ -5,12 +5,14 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui";
 
 export function PasswordInput({
+  id,
   value,
   onChange,
   placeholder,
   minLength,
   autoComplete,
 }: {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
@@ -21,6 +23,7 @@ export function PasswordInput({
   return (
     <div className="relative">
       <input
+        id={id}
         type={visible ? "text" : "password"}
         value={value}
         onChange={(event) => onChange(event.target.value)}

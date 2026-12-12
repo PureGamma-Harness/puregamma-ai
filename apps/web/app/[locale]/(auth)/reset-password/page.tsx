@@ -1,18 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { BrandLockup } from "@/components/brand-lockup";
+import { AccountLink } from "../account-fields";
+import styles from "../auth.module.css";
 import { useRouter } from "next/navigation";
 import { Loader2, CheckCircle, XCircle } from "lucide-react";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { PasswordInput } from "@/components/password-input";
 import { extractApiError, resetPassword } from "@/lib/api";
-import { withLocale } from "@/i18n/routing";
 import { t, type TranslationKey } from "@/lib/translations";
 import { Button } from "@/components/ui";
-
-
 
 const PASSWORD_RULE_KEYS: Record<string, TranslationKey> = {
   length: "common.auth.passwordTooShort",
@@ -67,44 +64,37 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-6">
-        <div className="text-center">
-          <Link href={withLocale(locale, "/")} className="inline-flex items-center text-text-pg">
-            <BrandLockup />
-          </Link>
-          <h1 className="mt-6 text-2xl font-semibold">{t(locale, "common.auth.resetPasswordTitle")}</h1>
-        </div>
-
-        <div className="space-y-4 border border-border-pg bg-bg-panel p-6 rounded-2xl">
-          {status === "loading" ? (
-            <div className="flex flex-col items-center gap-3 py-4">
-              <Loader2 className="h-8 w-8 animate-spin text-text-pg-muted" />
+    <section className={styles.card}>
+      <h1>{t(locale, "common.auth.resetPasswordTitle")}</h1>
+      <div className={styles.body} aria-live="polite">
+        {status === "loading" ? (
+          <Loader2 className="mx-auto h-8 w-8 animate-spin" aria-hidden />
+        ) : status === "success" ? (
+          <div className={styles.status}>
+            <CheckCircle size={30} aria-hidden />
+            <p className={styles.notice}>{t(locale, "common.auth.resetPasswordSuccess")}</p>
+          </div>
+        ) : status === "error" ? (
+          <div className={styles.status}>
+            <XCircle size={30} aria-hidden />
+            <p className={styles.error}>{errorMsg}</p>
+            <AccountLink locale={locale} to="/forgot-password">{t(locale, "common.auth.forgotPasswordTitle")}</AccountLink>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className={styles.form}>
+            {errorMsg && <p role="alert" className={styles.error}>{errorMsg}</p>}
+            <div className={styles.field}>
+              <label htmlFor="new-password">{t(locale, "common.auth.newPassword")}</label>
+              <PasswordInput id="new-password" value={password} onChange={setPassword} placeholder={t(locale, "common.auth.newPassword")} minLength={8} autoComplete="new-password" />
+              <p className={styles.helper}>{t(locale, "common.auth.passwordRequirements")}</p>
             </div>
-          ) : status === "success" ? (
-            <div className="flex flex-col items-center gap-3 py-4">
-              <CheckCircle className="h-8 w-8 text-status-positive" />
-              <p className="text-sm text-text-pg">{t(locale, "common.auth.resetPasswordSuccess")}</p>
-            </div>
-          ) : status === "error" ? (
-            <div className="flex flex-col items-center gap-3 py-4">
-              <XCircle className="h-8 w-8 text-status-negative" />
-              <p className="text-sm text-status-negative">{errorMsg}</p>
-              <Link href={withLocale(locale, "/forgot-password")} className="text-sm font-medium text-text-pg underline underline-offset-2">{t(locale, "common.auth.forgotPasswordTitle")}</Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-3">
-              {errorMsg ? <p className="text-sm text-status-negative">{errorMsg}</p> : null}
-              <PasswordInput value={password} onChange={setPassword} placeholder={t(locale, "common.auth.newPassword")} minLength={8} autoComplete="new-password" />
-              <p className="text-xs text-text-pg-dim">{t(locale, "common.auth.passwordRequirements")}</p>
-              <Button variant="primary" type="submit" disabled={busy || !password || password.length < 8} className="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 rounded-lg">
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {t(locale, "common.auth.resetPasswordTitle")}
-              </Button>
-            </form>
-          )}
-        </div>
+            <Button variant="primary" type="submit" disabled={busy || !password || password.length < 8}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              {t(locale, "common.auth.resetPasswordTitle")}
+            </Button>
+          </form>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

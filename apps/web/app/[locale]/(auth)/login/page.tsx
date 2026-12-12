@@ -1,21 +1,18 @@
 "use client";
 
+import { accountReturnPath } from "@/lib/account-return";
 import { useState } from "react";
-import Link from "next/link";
-import { BrandLockup } from "@/components/brand-lockup";
-import { Chrome, Loader2 } from "lucide-react";
+import { AccountLink, EmailField, SignInOptions } from "../account-fields";
+import styles from "../auth.module.css";
+import { Loader2 } from "lucide-react";
 import { AuthLegalNotice } from "@/components/auth-legal-notice";
-import { WalletLoginButtons } from "@/components/wallet-login-buttons";
 import { PasswordInput } from "@/components/password-input";
 import { CaptchaModal } from "@/components/captcha-modal";
 import type { CaptchaResult } from "@/components/puzzle-captcha";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { emailLogin, extractApiError, googleLogin, resendVerificationEmail } from "@/lib/api";
-import { withLocale } from "@/i18n/routing";
 import { t } from "@/lib/translations";
 import { Button } from "@/components/ui";
-
-
 
 export default function LoginPage() {
   const locale = useLocale();
@@ -62,8 +59,7 @@ export default function LoginPage() {
     try {
       await emailLogin(email.trim(), password, { captcha_id: result.captchaId, captcha_offset: result.offset });
       setCaptchaOpen(false);
-      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-      window.location.href = returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : `/${locale}/chat`;
+      window.location.href = accountReturnPath() ?? `/${locale}/chat`;
     } catch (err: unknown) {
       const apiError = extractApiError(err);
       if (apiError.code === "CAPTCHA_FAILED") {
@@ -88,78 +84,60 @@ export default function LoginPage() {
     }
   };
 
+  const resend = async () => {
+    setVerifyError("");
+    try {
+      await resendVerificationEmail(verifyError);
+      setError(t(locale, "common.auth.verificationResent"));
+    } catch {
+      setError(zh ? "发送失败，请稍后重试" : "Failed to send");
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="space-y-6">
-        <div className="text-center">
-          <Link href={withLocale(locale, "/")} className="inline-flex items-center text-text-pg">
-            <BrandLockup />
-          </Link>
-          <h1 className="mt-7 font-display text-3xl font-semibold tracking-[-0.05em]">{t(locale, "common.auth.loginTitle")}</h1>
-        </div>
-
-        <div className="space-y-4 rounded-3xl border border-border-pg bg-bg-panel p-7 shadow-panel">
-          {error ? <p className="bg-bg-panel-muted px-4 py-2.5 text-sm text-status-negative rounded-lg">{error}</p> : null}
-          {verifyError ? (
-            <div className="bg-bg-panel-muted px-4 py-2.5 space-y-2 rounded-lg">
-              <p className="text-sm text-status-negative">{t(locale, "common.auth.emailNotVerified")}</p>
-              <Button variant="ghost" type="button" onClick={async () => { setVerifyError(""); try { await resendVerificationEmail(verifyError); setError(t(locale, "common.auth.verificationResent")); } catch { setError(zh ? "发送失败，请稍后重试" : "Failed to send"); } }} className="text-sm underline underline-offset-2">{t(locale, "common.auth.resendVerification")}</Button>
+    <>
+      <section className={styles.card}>
+        <h1>{t(locale, "common.auth.loginTitle")}</h1>
+        <div className={styles.body}>
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          {verifyError && (
+            <div role="alert" className={styles.error}>
+              <p>{t(locale, "common.auth.emailNotVerified")}</p>
+              <Button variant="ghost" type="button" onClick={resend}>
+                {t(locale, "common.auth.resendVerification")}
+              </Button>
             </div>
-          ) : null}
-
-          <form onSubmit={handleEmailLogin} className="space-y-3">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t(locale, "common.auth.emailPlaceholder")}
-              className="w-full rounded-xl border border-border-pg bg-bg-panel-muted px-3.5 py-2.5 text-sm text-text-pg placeholder:text-text-pg-dim outline-none transition focus:border-border-pg-strong focus:ring-2 focus:ring-accent-ring"
-              required
-            />
-            <PasswordInput
-              value={password}
-              onChange={setPassword}
-              placeholder={t(locale, "common.auth.passwordPlaceholder")}
-              autoComplete="current-password"
-            />
-            <Button variant="primary"
-              type="submit"
-              disabled={busy || !email || !password}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          )}
+          <form onSubmit={handleEmailLogin} className={styles.form}>
+            <EmailField locale={locale} value={email} onChange={setEmail} />
+            <div className={styles.field}>
+              <div className={styles.passwordLabel}>
+                <label htmlFor="account-password">{t(locale, "common.auth.passwordPlaceholder")}</label>
+                <AccountLink locale={locale} to="/forgot-password">{t(locale, "common.auth.forgotPassword")}</AccountLink>
+              </div>
+              <PasswordInput
+                id="account-password"
+                value={password}
+                onChange={setPassword}
+                placeholder={t(locale, "common.auth.passwordPlaceholder")}
+                autoComplete="current-password"
+              />
+            </div>
+            <Button variant="primary" type="submit" disabled={busy || !email || !password}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {t(locale, "common.auth.emailLogin")}
             </Button>
-            <Link href={withLocale(locale, "/forgot-password")} className="block text-right text-xs font-medium text-text-pg-muted hover:text-text-pg">
-              {t(locale, "common.auth.forgotPassword")}
-            </Link>
           </form>
-
-          <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-border-pg" />
-            <span className="text-xs text-text-pg-dim">{t(locale, "common.auth.orContinueWith")}</span>
-            <div className="h-px flex-1 bg-border-pg" />
-          </div>
-
-          <Button variant="secondary" type="button" disabled={busy} onClick={handleGoogleLogin} className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Chrome className="h-4 w-4" />}
-            {t(locale, "common.auth.googleLogin")}
-          </Button>
-
-          <WalletLoginButtons locale={locale} onError={setError} />
-          <p className="text-center text-xs text-text-pg-dim">{t(locale, "common.auth.walletSignInHint")}</p>
+          <SignInOptions locale={locale} busy={busy} onGoogle={handleGoogleLogin} onError={setError} />
         </div>
-
-        <p className="text-center text-sm text-text-pg-muted">
-          {t(locale, "common.auth.noAccount")}{" "}
-          <Link href={withLocale(locale, "/signup")} className="font-medium text-text-pg underline underline-offset-2">
-            {t(locale, "common.auth.signUpLink")}
-          </Link>
-        </p>
-
-        <AuthLegalNotice locale={locale} mode="login" />
-      </div>
-
+        <footer className={styles.footer}>
+          <p>
+            {t(locale, "common.auth.noAccount")}{" "}
+            <AccountLink locale={locale} to="/signup">{t(locale, "common.auth.signUpLink")}</AccountLink>
+          </p>
+          <AuthLegalNotice locale={locale} mode="login" />
+        </footer>
+      </section>
       <CaptchaModal
         open={captchaOpen}
         busy={busy}
@@ -177,6 +155,6 @@ export default function LoginPage() {
           drag: t(locale, "common.auth.captchaDrag")
         }}
       />
-    </div>
+    </>
   );
 }

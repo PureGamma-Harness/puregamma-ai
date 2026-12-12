@@ -1,16 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { BrandLockup } from "@/components/brand-lockup";
+import { AccountLink, EmailField } from "../account-fields";
+import styles from "../auth.module.css";
 import { Loader2 } from "lucide-react";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { forgotPassword } from "@/lib/api";
-import { withLocale } from "@/i18n/routing";
 import { t } from "@/lib/translations";
 import { Button } from "@/components/ui";
-
-
 
 export default function ForgotPasswordPage() {
   const locale = useLocale();
@@ -35,48 +32,27 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  if (sent) {
-    return (
-      <div className="space-y-6">
-        <div className="space-y-6 text-center">
-          <h1 className="text-2xl font-semibold">{t(locale, "common.auth.forgotPasswordTitle")}</h1>
-          <p className="text-sm text-text-pg-muted">{t(locale, "common.auth.resetLinkSent")}</p>
-          <Link href={withLocale(locale, "/login")} className="inline-block text-sm font-medium text-text-pg underline underline-offset-2">
-            {t(locale, "common.auth.signInLink")}
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="space-y-6">
-        <div className="text-center">
-          <Link href={withLocale(locale, "/")} className="inline-flex items-center text-text-pg">
-            <BrandLockup />
-          </Link>
-          <h1 className="mt-6 text-2xl font-semibold">{t(locale, "common.auth.forgotPasswordTitle")}</h1>
-          <p className="mt-2 text-sm text-text-pg-muted">{t(locale, "common.auth.forgotPasswordDescription")}</p>
-        </div>
-
-        <div className="space-y-4 border border-border-pg bg-bg-panel p-6 rounded-2xl">
-          {failed ? <p className="bg-bg-panel-muted px-4 py-2.5 text-sm text-status-negative rounded-lg">{zh ? "发送失败，请稍后重试" : "Failed to send the reset link. Please try again later."}</p> : null}
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t(locale, "common.auth.emailPlaceholder")} className="w-full border border-border-pg bg-bg-panel-muted px-3 py-2 text-sm text-text-pg placeholder:text-text-pg-dim outline-none focus:border-border-pg-strong rounded-lg" required />
-            <Button variant="primary" type="submit" disabled={busy || !email} className="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 rounded-lg">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+    <section className={styles.card}>
+      <h1>{t(locale, "common.auth.forgotPasswordTitle")}</h1>
+      <div className={styles.body}>
+        {sent ? (
+          <p role="status" className={styles.notice}>{t(locale, "common.auth.resetLinkSent")}</p>
+        ) : (
+          <form onSubmit={handleSubmit} className={styles.form}>
+            <p className={styles.notice}>{t(locale, "common.auth.forgotPasswordDescription")}</p>
+            {failed && <p role="alert" className={styles.error}>{zh ? "发送失败，请稍后重试" : "Failed to send the reset link. Please try again later."}</p>}
+            <EmailField locale={locale} value={email} onChange={setEmail} />
+            <Button variant="primary" type="submit" disabled={busy || !email}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {t(locale, "common.auth.sendResetLink")}
             </Button>
           </form>
-        </div>
-
-        <p className="text-center text-sm text-text-pg-muted">
-          <Link href={withLocale(locale, "/login")} className="font-medium text-text-pg underline underline-offset-2">
-            {t(locale, "common.auth.signInLink")}
-          </Link>
-        </p>
+        )}
       </div>
-    </div>
+      <footer className={styles.footer}>
+        <AccountLink locale={locale} to="/login">{t(locale, "common.auth.signInLink")}</AccountLink>
+      </footer>
+    </section>
   );
 }

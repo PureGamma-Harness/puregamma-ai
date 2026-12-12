@@ -17,6 +17,35 @@
     "subheadline": "Explore market direction, test opportunities, and evaluate Long Gamma setups with cited research and clear risk context.",
     "primaryCta": "Start Chat"
   },
+  "workspace": {
+    "promptTitle": "Start with a research question",
+    "promptHint": "Choose a draft to open in Agent Chat.",
+    "prompts": [
+      {
+        "topic": "Market structure",
+        "question": "How could funding and open interest explain a move in BTC?"
+      },
+      {
+        "topic": "Source review",
+        "question": "Which sources could confirm or challenge a market catalyst?"
+      },
+      {
+        "topic": "Options research",
+        "question": "How should I compare implied volatility and theta for a Long Gamma position?"
+      }
+    ],
+    "quickstart": "API Quickstart",
+    "price": "View pricing",
+    "researchTitle": "Research workspace",
+    "runTitle": "Research runs",
+    "runDetail": "Open a research task and inspect its evidence.",
+    "briefTitle": "Research reports",
+    "briefDetail": "Read the findings and sources behind each brief.",
+    "optionsTitle": "Options research",
+    "optionsDetail": "Explore volatility, Greeks and liquidity.",
+    "gatewayTitle": "Developer API",
+    "modelDetail": "Model details"
+  },
   "engine": {
     "eyebrow": "PG AI Research Engine",
     "rows": [

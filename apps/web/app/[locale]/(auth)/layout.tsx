@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import styles from "./auth.module.css";
 import { isLocale } from "@/i18n/routing";
 
 export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
@@ -13,9 +14,5 @@ export async function generateMetadata({ params }: { params: { locale: string } 
 }
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative min-h-dvh">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 py-12">{children}</div>
-    </div>
-  );
+  return <div className={styles.account}>{children}</div>;
 }

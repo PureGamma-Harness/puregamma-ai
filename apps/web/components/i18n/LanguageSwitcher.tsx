@@ -27,8 +27,8 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
       credentials: "include",
       body: JSON.stringify({ locale: nextLocale })
     }).catch(() => undefined);
-    const search = typeof window !== "undefined" ? window.location.search : "";
-    router.push(switchLocalePath(pathname, nextLocale, search));
+    const suffix = window.location.search + window.location.hash;
+    router.push(switchLocalePath(pathname, nextLocale, suffix));
     router.refresh();
   }
 

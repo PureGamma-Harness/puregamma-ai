@@ -1,18 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
-
-import { Display, DisplayEyebrow } from "@/components/terminal/editorial";
+import styles from "@/app/[locale]/dashboard/dashboard.module.css";
 import { CommandSurface } from "@/components/terminal/command-surface";
 import { MarketPresence } from "@/components/terminal/market-presence";
 import type { MarketStatus } from "@/lib/chrono";
 import type { Locale } from "@/i18n/routing";
 
-/**
- * The dashboard hero: an open intelligence workspace, not a centered title.
- * Presence (top-right) -> huge modern sans headline -> honest byline ->
- * the AI command lens. Each stage is a stage of the ChronoEntrance timeline.
- */
+/** Dashboard heading and command entry, with the feed status and timestamp below. */
 export function IntelligenceHero({ locale, eyebrow, title, byline, status, dataAsOf, liveLabel }: {
   locale: Locale;
   eyebrow: string;
@@ -23,19 +17,18 @@ export function IntelligenceHero({ locale, eyebrow, title, byline, status, dataA
   liveLabel?: string | null;
 }) {
   return (
-    <div className="hub-hero">
-      <MotionStage className="flex flex-wrap items-end justify-between gap-4">
-        <DisplayEyebrow>{eyebrow}</DisplayEyebrow>
+    <section className={styles.hero} aria-labelledby="briefing-title" lang={locale}>
+      <div className={styles.heroGrid}>
+        <div>
+          <p className={styles.eyebrow}>{eyebrow}</p>
+          <h1 id="briefing-title">{title}</h1>
+          <p className={styles.byline}>{byline}</p>
+        </div>
+        <div className={styles.command}><CommandSurface locale={locale} /></div>
+      </div>
+      <div className={styles.status}>
         <MarketPresence locale={locale} status={status} dataAsOf={dataAsOf} liveLabel={liveLabel} />
-      </MotionStage>
-      <MotionStage><Display as="h1" size="xl" className="mt-7 max-w-4xl">{title}</Display></MotionStage>
-      <MotionStage><p className="mt-6 max-w-xl text-[0.96rem] leading-7 text-muted">{byline}</p></MotionStage>
-      <MotionStage className="mt-8 max-w-2xl"><CommandSurface locale={locale} /></MotionStage>
-    </div>
+      </div>
+    </section>
   );
-}
-
-/** Inline stage marker (wrapped so the hero stays one semantic unit). */
-function MotionStage({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={className} data-chrono-enter>{children}</div>;
 }

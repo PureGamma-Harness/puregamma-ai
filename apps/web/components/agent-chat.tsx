@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, ArchiveRestore, CheckCircle2, Compass, Database, FlaskConical, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, SearchCheck, ShieldCheck, Target, Trash2, WifiOff, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, CheckCircle2, Compass, Database, FlaskConical, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, SearchCheck, ShieldCheck, Target, Trash2, WifiOff, X } from "lucide-react";
+import styles from "./agent-chat.module.css";
 import { ChatWorkspaceComposer, AttachmentCards } from "@/components/chat-workspace-composer";
 import { setAgentPermission, approveAgentTool, archiveAgentConversation, type AgentPermissionMode } from "@/lib/api";
 import { ToolTimeline } from "@/components/agent/tool-timeline";
@@ -858,28 +859,22 @@ export function AgentChat({ locale, initialConversationId }: { locale: Locale; i
   };
 
   return (
-    /* The width contract lives here, not in the page wrapper.
-       `/chat` wrapped this component in `IntelligenceShell` (max-width 1180px)
-       while `/chat/[conversationId]` rendered it bare, so the same conversation
-       changed text-column width when the route changed — and on a wide screen
-       the bare route let content span the full viewport. Constraining the
-       component itself means both routes agree by construction. */
-    <OceanShell locale={locale} variant="agent" className="mx-auto h-[calc(100dvh-7rem)] min-h-[480px] w-full max-w-[1180px] rounded-3xl bg-bg-panel shadow-panel">
-      <div className={`grid h-full min-h-[480px] grid-cols-1 overflow-hidden bg-bg-panel ${historyCollapsed ? "lg:grid-cols-[44px_minmax(0,1fr)]" : "lg:grid-cols-[244px_minmax(0,1fr)]"}`}>
+    <OceanShell locale={locale} variant="agent" className={`mx-auto w-full max-w-[1180px] ${styles.surface}`}>
+      <div className={`grid h-full min-h-0 grid-cols-1 overflow-hidden bg-bg-panel ${styles.grid} ${historyCollapsed ? "lg:grid-cols-[50px_minmax(0,1fr)]" : "lg:grid-cols-[236px_minmax(0,1fr)]"}`}>
       {/* A backdrop is only rendered on small screens, where the history aside
           becomes a drawer. Without it the drawer would cover the transcript
           with no visible way back. */}
       {historyCollapsed ? (
-        <aside className="hidden border-r border-border-pg bg-bg-panel-muted lg:flex lg:flex-col lg:items-center lg:py-3">
-          <Button variant="secondary" type="button" onClick={() => setHistoryCollapsed(false)} className="grid h-9 w-9 place-items-center rounded-lg" aria-label={zh ? "展开历史对话" : "Expand conversation history"} aria-expanded={false}><PanelLeftOpen className="h-4 w-4" /></Button>
+        <aside className={`hidden lg:flex lg:flex-col lg:items-center lg:py-3 ${styles.history}`}>
+          <Button iconOnly variant="secondary" type="button" onClick={() => setHistoryCollapsed(false)} className="grid h-9 w-9 place-items-center rounded-lg" aria-label={zh ? "展开历史对话" : "Expand conversation history"} aria-expanded={false}><PanelLeftOpen className="h-4 w-4" /></Button>
         </aside>
       ) : null}
       {historyCollapsed ? null : (
-        <aside id="chat-history-panel" aria-label={zh ? "历史对话" : "Conversation history"} className="hidden border-r border-border-pg bg-bg-panel-muted lg:flex lg:min-h-0 lg:flex-col">
+        <aside id="chat-history-panel" aria-label={zh ? "历史对话" : "Conversation history"} className={`hidden lg:flex lg:min-h-0 lg:flex-col ${styles.history}`}>
         <div className="flex items-center justify-between border-b border-border-pg p-3">
-          <div className="min-w-0"><div className="text-xs uppercase text-text-pg-dim">PureGamma Agent</div><div className="mt-1 truncate text-11 text-text-pg-dim" data-testid="chat-usage-summary">{quota ? `${quota.remaining}/${quota.limit} ${zh ? "今日剩余" : "left today"} · ${quota.credit_balance} Credits` : "-"}</div></div>
+          <div className="min-w-0"><div className={styles.historyTitle}>{zh ? "历史对话" : "Conversations"}</div><div className="mt-1 truncate text-11 text-text-pg-dim" data-testid="chat-usage-summary">{quota ? `${quota.remaining}/${quota.limit} ${zh ? "今日剩余" : "left today"} · ${quota.credit_balance} Credits` : "-"}</div></div>
           <div className="flex items-center gap-1">
-            <Button variant="secondary" type="button" onClick={() => setHistoryCollapsed(true)} className="hidden h-9 w-9 place-items-center rounded-lg lg:grid" aria-label={zh ? "收起历史对话" : "Collapse conversation history"} aria-expanded><PanelLeftClose className="h-4 w-4" /></Button>
+            <Button iconOnly variant="secondary" type="button" onClick={() => setHistoryCollapsed(true)} className="hidden h-9 w-9 place-items-center rounded-lg lg:grid" aria-label={zh ? "收起历史对话" : "Collapse conversation history"} aria-expanded><PanelLeftClose className="h-4 w-4" /></Button>
             <Button variant="secondary" type="button" onClick={closeMobileHistory} className="grid h-9 w-9 place-items-center rounded-lg lg:hidden" aria-label={zh ? "关闭历史对话" : "Close conversation history"}><X className="h-4 w-4" /></Button>
             <Button variant="secondary" type="button" onClick={() => void createNew()} className="grid h-9 w-9 place-items-center rounded-lg" aria-label={zh ? "新会话" : "New conversation"}><MessageSquarePlus className="h-4 w-4" /></Button>
           </div>
@@ -927,16 +922,29 @@ export function AgentChat({ locale, initialConversationId }: { locale: Locale; i
           (a long URL, a hash, a base64 blob) is silently truncated here with no
           ellipsis and no scrollbar. */}
       <section className="flex min-h-0 min-w-0 flex-col">
-        <div ref={scrollRef} onClick={onTranscriptClick} onScroll={(event) => { const target = event.currentTarget; followRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 120; }} className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+        <div ref={scrollRef} onClick={onTranscriptClick} onScroll={(event) => { const target = event.currentTarget; followRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 120; }} className={styles.transcript}>
           {loading ? <div className="mx-auto max-w-3xl space-y-4" aria-busy="true" aria-label={zh ? "加载中" : "Loading"}><div className="h-4 w-1/3 animate-pulse rounded bg-[var(--pg-surface-2)] motion-reduce:animate-none" /><div className="h-24 animate-pulse rounded-xl bg-[var(--pg-surface-2)] motion-reduce:animate-none" /></div> : null}
-          {!loading && messages.length === 0 ? <div className="mx-auto flex min-h-[55vh] max-w-3xl flex-col justify-center">
-            <div className="max-w-2xl"><div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-text-pg-dim"><Compass className="h-4 w-4" />PureGamma Research Agent</div><h1 className="mt-4 text-2xl font-semibold leading-tight md:text-3xl">{zh ? "说出你正在判断的问题，其余交给 Agent。" : "State the decision you are working through. The Agent handles the rest."}</h1><p className="mt-3 max-w-xl text-sm leading-6 text-text-pg-muted">{zh ? "Agent 会理解目标、选择合适的 Skill、检查事实证据，并明确告诉你未知与风险。无需先选择工具。" : "The Agent understands the goal, selects authorized Skills, checks evidence, and makes uncertainty explicit. No tool setup required."}</p></div>
-            <div className="mt-7 grid gap-3 sm:grid-cols-2">{starterPrompts.map((item) => <Button variant="secondary" key={item.title} type="button" onClick={() => choosePrompt(item.body)} className="group rounded-2xl p-4 text-left motion-reduce:hover:translate-y-0"><span className="text-sm font-medium">{item.title}</span><span className="mt-1.5 block text-xs leading-5 text-text-pg-dim">{item.body}</span><span className="mt-3 inline-flex items-center gap-1 text-11 uppercase tracking-wide text-text-pg-muted"><Target className="h-3 w-3" />{zh ? "作为目标使用" : "Use as goal"}</span></Button>)}</div>
-          </div> : null}
+          {!loading && messages.length === 0 ? (
+            <div className={styles.empty}>
+              <div className={styles.intro}>
+                <Compass aria-hidden size={24} />
+                <h2>{zh ? "今天想研究什么？" : "What are you researching?"}</h2>
+                <p>{zh ? "输入你的问题，或从下面的研究方向开始。" : "Start with your own question or explore one of these research prompts."}</p>
+              </div>
+              <div className={styles.prompts}>
+                {starterPrompts.map((item) => (
+                  <button key={item.title} type="button" onClick={() => choosePrompt(item.body)} className={styles.prompt}>
+                    <span><strong>{item.title}</strong><span>{item.body}</span></span>
+                    <ArrowUpRight size={16} aria-hidden />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="mx-auto max-w-3xl space-y-5">
             {messages.map((message) => {
               const citationIndices = new Set(message.sources.map((source) => source.citation_index));
-              return <div key={message.id} id={`message-${message.id}`} tabIndex={-1} className={message.role === "user" ? "ml-auto max-w-[min(85%,42rem)] break-words rounded-2xl border border-border-pg bg-bg-panel-muted p-4 text-sm outline-none" : "min-w-0 max-w-full overflow-x-auto rounded-2xl border border-border-pg bg-bg-panel p-4 shadow-card outline-none"} aria-busy={message.status === "streaming" ? true : undefined}>
+              return <div key={message.id} id={`message-${message.id}`} tabIndex={-1} className={message.role === "user" ? styles.userMessage : styles.agentMessage} aria-busy={message.status === "streaming" ? true : undefined}>
               {message.role === "assistant" ? <><div className="mb-2 flex flex-wrap items-center gap-2 text-11 uppercase tracking-wide text-text-pg-dim"><span>{bylineModelLabel(message.model, modelCopy, defaultModelName, modelLabels)}</span>{message.context?.runtime?.intent ? <span className="rounded-lg border border-border-pg px-1.5 py-0.5 normal-case">{message.context.runtime.intent.replaceAll("_", " ")}</span> : null}{message.context?.evidence ? <span className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 normal-case ${message.context.evidence.sufficient ? "border-border-pg text-text-pg-muted" : "border-status-warning text-status-warning"}`}><SearchCheck className="h-3 w-3" />{zh ? "证据" : "Evidence"} · {message.context.evidence.sufficient ? (zh ? "通过" : "met") : (zh ? "缺口" : "gaps")}</span> : null}</div>
                 {message.status === "streaming" && !message.content ? <p className="flex items-center gap-1.5 text-xs text-text-pg-dim" role="status"><span className="inline-flex gap-0.5" aria-hidden><span className="h-1 w-1 animate-pulse rounded-full bg-current motion-reduce:animate-none" /><span className="h-1 w-1 animate-pulse rounded-full bg-current [animation-delay:150ms] motion-reduce:animate-none" /><span className="h-1 w-1 animate-pulse rounded-full bg-current [animation-delay:300ms] motion-reduce:animate-none" /></span>{zh ? "正在生成" : "Writing"}</p> : <ReportMarkdown content={linkCitations(message.content, message.id, citationIndices)} locale={locale} />}
                 {message.context?.tool_results?.map((result, index) => <StrategyToolResult key={`${message.id}-${result.tool}-${index}`} result={result} locale={locale} />)}</> : <><p className="whitespace-pre-wrap leading-6">{message.content}</p>{message.context ? <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border-pg pt-2 text-11 text-text-pg-dim">{message.context.data_sources?.map((item) => <span key={item} className="rounded-lg border border-border-pg px-1.5 py-0.5">{item}</span>)}{message.context.skills?.map((item) => typeof item === "string" ? <span key={item} className="rounded-lg border border-border-pg px-1.5 py-0.5">{item.replaceAll("_", " ")}</span> : null)}{message.context.attachments?.length ? <AttachmentCards files={message.context.attachments} locale={locale} /> : null}</div> : null}</>}
@@ -974,7 +982,7 @@ export function AgentChat({ locale, initialConversationId }: { locale: Locale; i
             {stopped ? <p role="status" data-testid="chat-stopped" className="text-xs text-text-pg-muted">{zh ? "已停止生成。已完成的工具调用不会被撤销；本轮按实际用量结算。" : "Generation stopped. Tool calls that already ran are not undone; this turn is settled on actual usage."}</p> : null}
           </div>
         </div>
-        <div className="shrink-0 border-t border-border-pg bg-bg-panel p-3 md:p-4" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <div className={styles.composerDock}>
           <div className="mx-auto mb-2 flex max-w-3xl items-center gap-2 lg:hidden">
             <Button variant="ghost" ref={historyTriggerRef} type="button" onClick={() => setMobileHistoryOpen(true)} aria-label={zh ? "历史对话" : "Conversation history"} aria-expanded={mobileHistoryOpen} aria-controls={mobileHistoryOpen ? "chat-history-drawer" : undefined} aria-haspopup="dialog" data-testid="chat-history-trigger" className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm"><PanelLeftOpen className="h-4 w-4" />{zh ? "历史" : "History"}</Button>
             <Button variant="ghost" type="button" onClick={() => void createNew()} aria-label={zh ? "新会话" : "New conversation"} data-testid="chat-new-trigger" className="grid h-10 w-10 place-items-center rounded-lg"><MessageSquarePlus className="h-4 w-4" /></Button>
@@ -1017,11 +1025,11 @@ export function AgentChat({ locale, initialConversationId }: { locale: Locale; i
       {mobileHistoryOpen ? createPortal(
         <>
           <button type="button" aria-label={zh ? "关闭历史对话" : "Close conversation history"} onClick={closeMobileHistory} className="fixed inset-0 z-[60] bg-black/40 lg:hidden" />
-          <aside ref={historyPanelRef} id="chat-history-drawer" role="dialog" aria-modal="true" aria-label={zh ? "历史对话" : "Conversation history"} className="fixed inset-y-3 left-3 z-[61] flex w-80 max-w-[85vw] flex-col overflow-hidden rounded-2xl border border-border-pg shadow-2xl lg:hidden" style={{ background: "var(--pg-bg-page)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+          <aside ref={historyPanelRef} id="chat-history-drawer" role="dialog" aria-modal="true" aria-label={zh ? "历史对话" : "Conversation history"} className={`fixed inset-y-3 left-3 z-[61] flex w-80 max-w-[85vw] flex-col overflow-hidden rounded-2xl shadow-2xl lg:hidden ${styles.history} ${styles.drawer}`}>
         <div className="flex items-center justify-between border-b border-border-pg p-3">
-          <div className="min-w-0"><div className="text-xs uppercase text-text-pg-dim">PureGamma Agent</div><div className="mt-1 truncate text-11 text-text-pg-dim" data-testid="chat-usage-summary">{quota ? `${quota.remaining}/${quota.limit} ${zh ? "今日剩余" : "left today"} · ${quota.credit_balance} Credits` : "-"}</div></div>
+          <div className="min-w-0"><div className={styles.historyTitle}>{zh ? "历史对话" : "Conversations"}</div><div className="mt-1 truncate text-11 text-text-pg-dim" data-testid="chat-usage-summary">{quota ? `${quota.remaining}/${quota.limit} ${zh ? "今日剩余" : "left today"} · ${quota.credit_balance} Credits` : "-"}</div></div>
           <div className="flex items-center gap-1">
-            <Button variant="secondary" type="button" onClick={() => setHistoryCollapsed(true)} className="hidden h-9 w-9 place-items-center rounded-lg lg:grid" aria-label={zh ? "收起历史对话" : "Collapse conversation history"} aria-expanded><PanelLeftClose className="h-4 w-4" /></Button>
+            <Button iconOnly variant="secondary" type="button" onClick={() => setHistoryCollapsed(true)} className="hidden h-9 w-9 place-items-center rounded-lg lg:grid" aria-label={zh ? "收起历史对话" : "Collapse conversation history"} aria-expanded><PanelLeftClose className="h-4 w-4" /></Button>
             <Button variant="secondary" type="button" onClick={closeMobileHistory} className="grid h-9 w-9 place-items-center rounded-lg lg:hidden" aria-label={zh ? "关闭历史对话" : "Close conversation history"}><X className="h-4 w-4" /></Button>
             <Button variant="secondary" type="button" onClick={() => void createNew()} className="grid h-9 w-9 place-items-center rounded-lg" aria-label={zh ? "新会话" : "New conversation"}><MessageSquarePlus className="h-4 w-4" /></Button>
           </div>

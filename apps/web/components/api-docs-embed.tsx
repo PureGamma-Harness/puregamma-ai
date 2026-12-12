@@ -5,7 +5,7 @@ import {
   ArrowRight,
   Check,
   CircleDollarSign,
-  Code2,
+  Search,
   Copy,
   ExternalLink,
   KeyRound,
@@ -13,20 +13,18 @@ import {
   LockKeyhole,
   ServerCog,
   SlidersHorizontal,
-  Sparkles,
   Terminal,
   WalletCards,
   Zap,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocale } from "@/components/i18n/LocaleProvider";
-import { PageHeader } from "@/components/puregamma";
+import styles from "./api-docs-embed.module.css";
 import { getGatewayCatalog, type GatewayCatalog, type GatewayCatalogModel, type GatewayCatalogPrice } from "@/lib/api";
 import { useGatewayBaseUrl } from "@/lib/gateway-base-url";
 import { catalogAvailabilityLabel, catalogProviderLabel } from "@/lib/model-catalog";
 import { getMessageNamespace } from "@/lib/translations";
 import { withLocale } from "@/i18n/routing";
-import { Button } from "@/components/ui";
 
 const docsBaseUrl = (process.env.NEXT_PUBLIC_DOCS_URL || "https://puregamma-ai.gitbook.io/puregamma-ai").replace(/\/+$/, "");
 
@@ -161,26 +159,58 @@ function availabilityLabel(
 ) {
   return catalogAvailabilityLabel(model, catalog, zh);
 }
-type CodeLanguage = "curl" | "python" | "node";
+const languages = [
+  { id: "curl", label: "cURL" },
+  { id: "python", label: "Python" },
+  { id: "node", label: "Node.js" },
+  { id: "env", label: ".env" },
+] as const;
+type CodeLanguage = typeof languages[number]["id"];
+
+function isCallable(model: GatewayCatalogModel, catalog: GatewayCatalog | null) {
+  return Boolean(catalog?.gateway_enabled) && model.availability === "available" && model.pricing?.status === "active";
+}
+
+function RatePair({ rates, currency = "USD", zh }: {
+  rates?: Record<string, GatewayCatalogPrice>;
+  currency?: string;
+  zh: boolean;
+}) {
+  if (!rates?.input && !rates?.output) return <>—</>;
+  const inputUnit = priceUnit(rates.input, zh);
+  const outputUnit = priceUnit(rates.output, zh);
+  return (
+    <>
+      <code>{priceAmount(rates.input, currency)}{inputUnit !== outputUnit && inputUnit} / {priceAmount(rates.output, currency)}</code>
+      <small>{outputUnit}</small>
+    </>
+  );
+}
 
 function CopyButton({ value, label, copiedLabel }: { value: string; label: string; copiedLabel: string }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<"copied" | "failed" | null>(null);
+  const zh = useLocale() === "zh";
+
+  useEffect(() => {
+    if (!result) return;
+    const timer = window.setTimeout(() => setResult(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [result]);
 
   async function copy() {
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    try {
+      await navigator.clipboard.writeText(value);
+      setResult("copied");
+    } catch {
+      setResult("failed");
+    }
   }
 
   return (
-    <Button variant="secondary" size="sm"
-      type="button"
-      onClick={() => void copy()}
-      className="inline-flex min-h-9 items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg"
-    >
-      {copied ? <Check className="h-3.5 w-3.5 text-text-pg" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? copiedLabel : label}
-    </Button>
+    <button type="button" onClick={copy} className={styles.copy} aria-live="polite">
+      {result === "copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+      {result === "failed" ? (zh ? "请手动复制" : "Copy manually") : result === "copied" ? copiedLabel : label}
+    </button>
   );
 }
 
@@ -198,12 +228,12 @@ function CodeBlock({
   compact?: boolean;
 }) {
   return (
-    <div className="overflow-hidden border border-border-pg bg-bg-app rounded-xl">
-      <div className="flex items-center justify-between border-b border-border-pg px-3 py-2">
-        <span className="font-mono text-11 uppercase tracking-[0.14em] text-text-pg-dim">{language}</span>
-        <CopyButton value={value} label={copyLabel} copiedLabel={copiedLabel} />
+    <div className={styles.code}>
+      <div className={styles.codeHeader}>
+        <span>{language}</span>
+        <CopyButton key={value} value={value} label={copyLabel} copiedLabel={copiedLabel} />
       </div>
-      <pre className={`touch-pan-x overflow-x-auto overscroll-x-contain ${compact ? "p-3 text-11 leading-5" : "p-3 sm:p-4 text-xs leading-6"} text-text-pg`}><code>{value}</code></pre>
+      <pre tabIndex={0} aria-label={language} data-compact={compact}><code>{value}</code></pre>
     </div>
   );
 }
@@ -293,6 +323,8 @@ export function ApiDocsEmbed() {
   const docsUrl = zh ? `${docsBaseUrl}/api-gateway` : `${docsBaseUrl}/api-gateway-en`;
   const [catalog, setCatalog] = useState<GatewayCatalog | null>(null);
   const [preferredId, setSelectedId] = useState<string>("deepseek-flash");
+  const [query, setQuery] = useState("");
+  const [callableOnly, setCallableOnly] = useState(false);
   const [language, setLanguage] = useState<CodeLanguage>("curl");
 
   useEffect(() => {
@@ -308,26 +340,26 @@ export function ApiDocsEmbed() {
     ?? catalogModels.find((model) => model.availability === "available")
     ?? catalogModels[0];
   const selectedId = selectedCatalog?.id ?? "";
-  const modelCards = [...catalogModels].sort((left, right) => {
+  const orderedModels = [...catalogModels].sort((left, right) => {
     const leftRank = modelOrder.indexOf(left.id as ModelId);
     const rightRank = modelOrder.indexOf(right.id as ModelId);
     return (leftRank < 0 ? modelOrder.length : leftRank) - (rightRank < 0 ? modelOrder.length : rightRank);
   });
   const narrative = narrativeFor(selectedId, selectedCatalog, zh, modelCopy);
   const selectedName = narrative.title;
-  const currency = selectedCatalog?.pricing?.currency || "USD";  const pricingHeading = zh ? "价格明细" : "Pricing details";
+  const currency = selectedCatalog?.pricing?.currency || "USD";
+  const pricingHeading = zh ? "价格明细" : "Pricing details";
+  const tariffPeriod = selectedCatalog?.metadata?.pricing_period;
   const priceComparisonDescription = zh
     ? "目录报价仅供参考，不能替代可计费价格。"
     : "Catalog quotes are for reference and do not replace billable prices.";
-  const officialPriceLabel = zh ? "官方价格" : "Official price";
-  const finalPriceLabel = zh ? "PureGamma 价格" : "PureGamma price";
   const official = selectedCatalog?.pricing?.official || {};
   const final = selectedCatalog?.pricing?.final || {};
   // Availability is read from the live catalog, never asserted in copy: the
   // "live" wording only appears once the Gateway really serves the model.
   const selectedAvailabilityLabel = selectedCatalog ? catalogAvailabilityLabel(selectedCatalog, catalog, zh) : null;
   const availabilityIsLive = selectedCatalog?.availability === "available" && Boolean(catalog?.gateway_enabled);
-  const selectedCallable = availabilityIsLive && selectedCatalog?.pricing?.status === "active";
+  const selectedCallable = selectedCatalog && isCallable(selectedCatalog, catalog);
 
   const snippets = {
     env: `# Server only — never expose this value to a browser or mobile app
@@ -392,19 +424,17 @@ PUREGAMMA_MODEL=${selectedId}
 });`,
   };
 
-  const tabLabel = language === "curl" ? "cURL" : language === "python" ? "Python" : "Node.js";
-  const activeSnippet = snippets[language];
+  const tabLabel = languages.find(item => item.id === language)?.label ?? language;
   const status = pricingStatus(catalog, selectedCatalog, zh);
 
   const content = zh ? {
     eyebrow: "PureGamma API · OpenAI Compatible",
-    title: "浏览 PureGamma AI 模型目录",
-    description: "查看当前部署的模型、能力与价格。Gateway 启用后，可使用独立 API 密钥和预付余额连接官方 Provider API。",
+    title: "接入 PureGamma API",
+    description: "选择模型，配置 .env，再用示例发起请求。API 使用独立预付余额。",
     console: "打开 API 控制台",
     fullDocs: "完整 API 文档",
     models: "模型目录",
-    select: "选择模型后，模型信息与参数会同步切换；Gateway 可用时显示调用示例。",
-    perMillion: "按百万 tokens",
+    select: "选择模型 ID 可以切换请求示例和价格明细。",
     modelId: "PureGamma 模型 ID",
     upstream: "官方上游 ID",
     context: "上下文",
@@ -432,28 +462,21 @@ PUREGAMMA_MODEL=${selectedId}
     streamDescription: "路由层支持 stream、JSON mode 和 tools。先从 GET /v1/models 核对启用能力；对外部 API、支付、数据库或文件执行工具调用前，请在您的服务端进行授权和参数验证。",
     walletTitle: "独立 API 余额",
     walletDescription: "中转站使用独立预付余额。Stripe 确认的金额 1:1 记入 API 钱包，不会消耗 PureGamma 产品订阅或 Credits。",
-    quickStart: "Quick Start",
-    quickDescription: "将所选模型接入任意 OpenAI 兼容客户端。",
-    stepKey: "获取您的 API Key",
-    stepKeyDescription: "在 API 控制台创建 sk-pg-… Key。明文只显示一次；请立即放入服务器密钥管理。",
-    createKey: "创建 API Key",
+    stepKeyDescription: "在 API 控制台创建密钥，首次显示时将它保存到服务端。",
     stepRequest: "发起第一个请求",
-    stepRequestDescription: "使用当前所选模型 ID 和 OpenAI-compatible Base URL。",
     copy: "复制",
     copied: "已复制",
     activeModel: "当前模型",
     catalogNote: "实时模型可用性以带您的 API Key 的 GET /v1/models 返回为准。",
     safety: "不要把 sk-pg Key 写进 NEXT_PUBLIC_ 变量、前端 bundle、移动应用、仓库、截图或工单。疑似泄露时，请在 API 控制台暂停或轮换。",
-    stack: "OpenAI SDK · Dify · LangChain · Cursor · Continue · Open WebUI",
   } : {
     eyebrow: "PureGamma API · OpenAI Compatible",
-    title: "Explore the PureGamma AI model catalog",
-    description: "Review the models, capabilities, and pricing on this deployment. When Gateway is enabled, a separate API key and prepaid balance connect to official provider APIs.",
+    title: "Connect to PureGamma API",
+    description: "Choose a model, set the .env variables, then run a request. API calls use your prepaid balance.",
     console: "Open API Console",
     fullDocs: "Full API docs",
     models: "Model catalog",
-    select: "Select a model to update its details and parameters. Request examples appear when Gateway is available.",
-    perMillion: "per 1M tokens",
+    select: "Choose a model ID to update the request example and price details.",
     modelId: "PureGamma model ID",
     upstream: "Official upstream ID",
     context: "Context",
@@ -481,159 +504,146 @@ PUREGAMMA_MODEL=${selectedId}
     streamDescription: "The router supports stream, JSON mode, and tools. Check enabled capability with GET /v1/models first; authorize and validate every tool argument on your server before it reaches an external API, payment, database, or file.",
     walletTitle: "Separate API balance",
     walletDescription: "The Gateway uses its own prepaid balance. A Stripe-confirmed payment credits the API wallet 1:1 and never consumes a PureGamma product subscription or Credits.",
-    quickStart: "Quick Start",
-    quickDescription: "Drop the selected model into any OpenAI-compatible client.",
-    stepKey: "Get your API key",
-    stepKeyDescription: "Create an sk-pg-… key in the API Console. Plaintext is shown once; move it into your server secret manager immediately.",
-    createKey: "Create API Key",
+    stepKeyDescription: "Create a key in the console. Save it on your server when it is displayed.",
     stepRequest: "Make your first request",
-    stepRequestDescription: "Use the selected model ID with the OpenAI-compatible Base URL.",
     copy: "Copy",
     copied: "Copied",
     activeModel: "Selected model",
     catalogNote: "GET /v1/models with your API key is the source of truth for live model availability.",
     safety: "Never put an sk-pg key in a NEXT_PUBLIC_ variable, browser bundle, mobile app, repository, screenshot, or support ticket. Pause or rotate a suspected key in the API Console.",
-    stack: "OpenAI SDK · Dify · LangChain · Cursor · Continue · Open WebUI",
   };
 
+  const catalogStatus = catalog?.unavailable
+    ? modelCopy.preview.catalogUnavailable
+    : catalog ? modelCopy.preview.catalogEmpty : modelCopy.stateChecking;
+  const search = query.toLowerCase().trim();
+  const results = orderedModels.filter(model => {
+    if (callableOnly && !isCallable(model, catalog)) return false;
+    return [model.display_name, model.id, model.provider, model.provider_display_name, model.provider_model_id]
+      .some(field => field?.toLowerCase().includes(search));
+  });
+
+  function chooseModel(id: string) {
+    setSelectedId(id);
+    document.getElementById("developer-api")?.focus();
+  }
+
   return (
-    /* `min-w-0 max-w-full` keeps the two wide tables and the long code lines
-       inside their own scroll boxes. Each of those children already has
-       `overflow-x-auto`, but `overflow` does not remove an element's min-content
-       contribution to its ancestors, so without this the widest descendant (a
-       720px table) still widened this block and pushed the page to 341px on a
-       320px viewport. Measured before the fix: this element's scrollWidth was
-       325 against a 288px clientWidth. */
-    <div className="min-w-0 max-w-full pb-10">
-      <PageHeader
-        eyebrow={content.eyebrow}
-        sectionNumber="API"
-        title={content.title}
-        description={content.description}
-        actions={<>
-          <Link href={withLocale(locale, "/gateway")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border-pg-strong bg-[var(--pg-surface-inverse)] px-4 py-2 text-xs font-semibold text-[var(--pg-text-inverse)] transition hover:shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-pg"><KeyRound className="h-3.5 w-3.5" />{content.console}</Link>
-          <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border-pg px-4 py-2 text-xs text-text-pg-muted transition hover:border-border-pg-strong hover:text-text-pg"><ExternalLink className="h-3.5 w-3.5" />{content.fullDocs}</a>
-        </>}
-      />
-
-      <section aria-label={content.models}>
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div><div className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim">01 / {content.models}</div><h2 className="mt-2 text-lg font-semibold text-text-pg">{content.models}</h2></div>
-          <p className="max-w-xl text-sm leading-6 text-text-pg-muted">{content.select}</p>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
-          {modelCards.map((model) => {
-            const id = model.id;
-            const info = narrativeFor(id, model, zh, modelCopy);
-            const cardPricing = model?.pricing;
-            const input = cardPricing?.official.input;
-            const output = cardPricing?.official.output;
-            const finalInput = cardPricing?.final.input;
-            const finalOutput = cardPricing?.final.output;
-            const isSelected = id === selectedId;
-            const cardAvailability = model ? availabilityLabel(model, catalog, zh) : null;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setSelectedId(id)}
-                aria-pressed={isSelected}
-                className={`min-w-0 rounded-2xl border bg-bg-panel p-5 text-left shadow-card transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-pg ${isSelected ? "border-border-pg-strong ring-1 ring-border-pg-strong" : "border-border-pg hover:border-border-pg-strong"}`}
-              >
-                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate text-11 font-semibold uppercase tracking-[0.14em] text-text-pg-dim">{info.badge}</div><h3 className="mt-2 break-words text-sm font-semibold text-text-pg">{info.title}</h3></div><ChevronMark active={isSelected} /></div>
-                <code className="mt-3 block break-all text-11 text-text-pg-muted">{id}</code>
-                {cardAvailability ? <div className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-11 ${model?.availability === "available" && catalog?.gateway_enabled ? "border-border-pg-strong font-semibold text-text-pg" : "border-border-pg text-text-pg-muted"}`}>{cardAvailability}</div> : null}
-                <p className="mt-3 min-h-10 text-xs leading-5 text-text-pg-muted">{info.summary}</p>
-                <div className="mt-4 border-t border-border-pg pt-3">
-                  {input && output && finalInput && finalOutput ? <div className="mt-2 grid min-w-0 grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-2">
-                    <div className="min-w-0">
-                      <div className="break-words text-11 font-semibold uppercase leading-3 tracking-[0.1em] text-text-pg-dim">{officialPriceLabel}</div>
-                      <div className="mt-1 font-mono text-xs text-text-pg">{priceAmount(input, cardPricing?.currency || "USD")} / {priceAmount(output, cardPricing?.currency || "USD")}</div>
-                    </div>
-                    <ArrowRight className="mb-0.5 hidden h-3.5 w-3.5 text-text-pg-dim sm:block" />
-                    <div className="min-w-0 text-right">
-                      <div className="break-words text-11 font-semibold uppercase leading-3 tracking-[0.1em] text-text-pg-dim">{finalPriceLabel}</div>
-                      <div className="mt-1 font-mono text-xs font-semibold text-text-pg">{priceAmount(finalInput, cardPricing?.currency || "USD")} / {priceAmount(finalOutput, cardPricing?.currency || "USD")}</div>
-                    </div>
-                  </div> : <div className="mt-2 text-xs text-text-pg-dim">{zh ? "价格待审核" : "Price pending review"}</div>}
-                  <div className="mt-1 text-11 text-text-pg-dim">{content.perMillion}</div>
-                </div>
-              </button>
-            );
-          })}
-          {!modelCards.length ? <div role="status" className="rounded-2xl bg-bg-panel-muted p-5 text-sm text-text-pg-muted md:col-span-2 2xl:col-span-4">{catalog?.unavailable ? modelCopy.preview.catalogUnavailable : catalog ? modelCopy.preview.catalogEmpty : modelCopy.stateChecking}</div> : null}
-        </div>
-
-        {/* The cards and the table are both derived from this deployment's catalog. */}
-        <div className="mt-6 min-w-0 rounded-2xl border border-border-pg bg-bg-panel p-5 shadow-card" data-testid="catalog-model-table">
-          <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-            <div>
-              <div className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim">01b / {modelCopy.preview.catalogTitle}</div>
-              <h2 className="mt-2 text-lg font-semibold text-text-pg">{modelCopy.preview.catalogTitle}</h2>
-            </div>
-            <p className="max-w-xl text-xs leading-5 text-text-pg-muted">{modelCopy.preview.catalogLead}</p>
+    <div className={styles.docs}>
+      <section className={styles.hero} id="developer-api" tabIndex={-1} aria-labelledby="api-title">
+        <div className={styles.intro}>
+          <span className={styles.kicker}><Terminal size={17} aria-hidden />{content.eyebrow}</span>
+          <h1 id="api-title">{content.title}</h1>
+          <p>{content.description}</p>
+          <div className={styles.actions}>
+            <Link href={withLocale(locale, "/gateway")}><KeyRound size={16} aria-hidden />{content.console}</Link>
+            <a href={docsUrl} target="_blank" rel="noopener noreferrer">{content.fullDocs}<ExternalLink size={15} aria-hidden /></a>
           </div>
-          {catalogModels.length ? (
-            /* `min-w-0` on this wrapper is the actual fix, not the `overflow-x`
-               below it. A flex/grid item defaults to `min-width: auto`, so it
-               refuses to shrink below its content's intrinsic minimum — here the
-               table's 720px. Without it the wrapper stayed 720px wide, the
-               `overflow-x-auto` never had a narrower box to scroll inside, and
-               the table pushed the whole page to 461px in a 393px viewport.
-               `overflow-x-auto` alone was already present and did nothing. */
-            <div className="mt-4 min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain rounded-xl bg-bg-panel-muted">
-              <table className="w-full min-w-[720px] text-left text-xs">
-                <thead className="bg-bg-panel-muted text-11 uppercase tracking-[0.14em] text-text-pg-dim">
-                  <tr>
-                    <th className="px-3 py-3 font-medium">{modelCopy.preview.catalogName}</th>
-                    <th className="px-3 py-3 font-medium">{modelCopy.preview.catalogId}</th>
-                    <th className="px-3 py-3 font-medium">{modelCopy.preview.catalogProvider}</th>
-                    <th className="px-3 py-3 font-medium">{modelCopy.preview.catalogUpstream}</th>
-                    <th className="px-3 py-3 font-medium">{modelCopy.preview.catalogAvailability}</th>
-                    <th className="px-3 py-3 font-medium">{modelCopy.preview.catalogPrice}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {catalogModels.map((model) => {
-                    const live = model.availability === "available" && Boolean(catalog?.gateway_enabled);
-                    const input = model.pricing?.official.input;
-                    const output = model.pricing?.official.output;
-                    const symbol = model.pricing?.currency === "USD" ? "$" : model.pricing?.currency === "CNY" ? "¥" : `${model.pricing?.currency || ""} `;
-                    return (
-                      <tr key={model.id} className="border-t border-border-pg align-top">
-                        <td className="px-3 py-3 font-medium text-text-pg">{model.display_name}</td>
-                        <td className="px-3 py-3 font-mono text-text-pg-muted">
-                          <Button variant="ghost" type="button" onClick={() => setSelectedId(model.id)} className="underline decoration-dotted underline-offset-2">{model.id}</Button>
-                        </td>
-                        <td className="px-3 py-3 text-text-pg-muted">{providerLabel(model, model.id)}</td>
-                        <td className="px-3 py-3 font-mono text-text-pg-muted">{model.provider_model_id}</td>
-                        <td className="px-3 py-3"><span className={`inline-flex items-center gap-1 border px-1.5 py-0.5 ${live ? "border-border-pg-strong font-semibold text-text-pg" : "border-border-pg text-text-pg-muted"}`}>{availabilityLabel(model, catalog, zh)}</span></td>
-                        <td className="px-3 py-3 font-mono text-text-pg-muted">{input && output ? `${symbol}${input.amount} / ${symbol}${output.amount}` : "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="mt-4 text-xs leading-5 text-text-pg-muted">{catalog?.unavailable ? modelCopy.preview.catalogUnavailable : modelCopy.preview.catalogEmpty}</p>
+          {selectedCatalog && (
+            <label className={styles.selection}>
+              {content.activeModel}
+              <select value={selectedId} onChange={event => setSelectedId(event.target.value)}>
+                {orderedModels.map(model => <option key={model.id} value={model.id}>{model.id}</option>)}
+              </select>
+            </label>
           )}
+          {selectedCatalog && <a className={styles.jump} href="#model-details">{content.overview} · {content.pricing}<ArrowRight size={15} aria-hidden /></a>}
         </div>
+        {selectedCallable ? (
+          <div className={styles.example}>
+            <div className={styles.switch} role="group" aria-label={content.stepRequest}>
+              {languages.map(({ id, label }) => (
+                <button key={id} type="button" aria-pressed={id === language} onClick={() => setLanguage(id)}>{label}</button>
+              ))}
+            </div>
+            <CodeBlock language={tabLabel} value={snippets[language]} copyLabel={content.copy} copiedLabel={content.copied} compact />
+            <p>{content.stepKeyDescription}</p>
+          </div>
+        ) : (
+          <div className={styles.notice} role="status">
+            {selectedCatalog ? (
+              <>
+                <h2>{zh ? "调用尚未开放" : "API calls are not available"}</h2>
+                <p>{selectedAvailabilityLabel} · {status}</p>
+                <a className={styles.jump} href="#catalog">{zh ? "查看其他模型" : "Browse other models"} <ArrowRight size={14} aria-hidden /></a>
+              </>
+            ) : catalogStatus}
+          </div>
+        )}
       </section>
 
-      {/* Both columns need an explicit `min-w-0`.
-          The grid declares no column template below `xl`, so the implicit track
-          sizes to content — and a table with `min-w-[720px]` inside made that
-          track 445px inside a 361px container, which widened the entire page to
-          461px on a 393px viewport. `min-width: auto` on the grid ITEMS is what
-          let content inflate the track, so the constraint has to sit on the
-          items; adding it further down the tree (the table wrapper) changed
-          nothing, which is how the first attempt failed. */}
-      {selectedCatalog ? <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.84fr)] xl:items-start">
-        <main className="order-2 min-w-0 max-w-full space-y-5 xl:order-1">
+      <section id="catalog" className={styles.catalog} data-testid="catalog-model-table" aria-labelledby="catalog-heading">
+        <div className={styles.tools}>
+          <h2 id="catalog-heading">{content.models}</h2>
+          {catalogModels.length > 0 && (
+            <div className={styles.filters}>
+              <label className={styles.search}>
+                <Search aria-hidden size={16} />
+                <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+                  placeholder={zh ? "搜索模型、ID 或供应商" : "Model, ID or provider"}
+                  aria-label={zh ? "搜索模型、ID 或供应商" : "Search models, IDs or providers"} />
+              </label>
+              <label>
+                <input type="checkbox" checked={callableOnly} onChange={event => setCallableOnly(event.target.checked)} />
+                {zh ? "仅可调用" : "Callable only"}
+              </label>
+            </div>
+          )}
+        </div>
+        {results.length ? (
+          <div className={styles.scroll} role="region" aria-label={content.models} tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{modelCopy.preview.catalogName}</th>
+                  <th>{modelCopy.preview.catalogId}</th>
+                  <th>{modelCopy.preview.catalogAvailability}</th>
+                  <th>{zh ? "PureGamma 输入 / 输出价格" : "PureGamma input / output prices"}</th>
+                  <th>{zh ? "官方输入 / 输出价格" : "Official input / output prices"}</th>
+                  <th>{modelCopy.preview.catalogUpstream}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.map(model => {
+                  const price = model.pricing;
+                  const selected = selectedId === model.id;
+                  return (
+                    <tr key={model.id} data-selected={selected}>
+                      <td>
+                        <strong>{model.display_name}</strong>
+                        <small>{providerLabel(model, model.id) || model.provider}</small>
+                      </td>
+                      <td><button type="button" onClick={() => chooseModel(model.id)} aria-pressed={selected}>{model.id}</button></td>
+                      <td><span data-live={isCallable(model, catalog)}>{availabilityLabel(model, catalog, zh)}</span></td>
+                      <td><RatePair rates={price?.final} currency={price?.currency} zh={zh} /></td>
+                      <td><RatePair rates={price?.official} currency={price?.currency} zh={zh} /></td>
+                      <td><code>{model.provider_model_id || "—"}</code></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div role="status" className={styles.empty}>
+            {catalogModels.length ? (
+              <>
+                {zh ? "没有符合条件的模型。" : "No matching models."}
+                <button type="button" onClick={() => { setQuery(""); setCallableOnly(false); }}>
+                  {zh ? "清除筛选" : "Clear filters"}
+                </button>
+              </>
+            ) : catalogStatus}
+          </div>
+        )}
+        {results.length > 0 && <p>{content.select}</p>}
+      </section>
+
+      {selectedCatalog && (
+        <div className={styles.details} id="model-details">
           <section className="min-w-0 max-w-full border border-border-pg bg-bg-panel p-4 sm:p-5 rounded-xl">
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
-              <div className="min-w-0 max-w-3xl"><div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 bg-bg-panel-muted px-2 py-1 text-11 text-text-pg-muted"><Layers3 className="h-3 w-3" />{selectedCatalog?.provider_display_name || (selectedId.startsWith("deepseek") ? "DeepSeek" : selectedId.startsWith("kimi") ? "Moonshot AI" : "Zhipu AI")}</span><span className="inline-flex max-w-full items-center gap-1 px-2 py-1 text-11 text-text-pg-muted bg-bg-panel-muted"><CircleDollarSign className="h-3 w-3 shrink-0" /><span className="break-words">{status}</span></span>{selectedAvailabilityLabel ? <span className={`inline-flex items-center gap-1 border px-2 py-1 text-11 ${availabilityIsLive ? "border-border-pg-strong font-semibold text-text-pg" : "border-border-pg text-text-pg-muted"}`}>{availabilityIsLive ? <Check className="h-3 w-3" /> : null}{selectedAvailabilityLabel}</span> : null}</div><h2 className="mt-4 text-xl font-semibold text-text-pg sm:text-2xl">{selectedName}</h2><p className="mt-3 text-sm leading-6 text-text-pg-muted">{narrative.detail}</p></div>
+              <div className="min-w-0 max-w-3xl"><div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 bg-bg-panel-muted px-2 py-1 text-11 text-text-pg-muted"><Layers3 className="h-3 w-3" />{providerLabel(selectedCatalog, selectedId) || selectedCatalog.provider}</span><span className="inline-flex max-w-full items-center gap-1 px-2 py-1 text-11 text-text-pg-muted bg-bg-panel-muted"><CircleDollarSign className="h-3 w-3 shrink-0" /><span className="break-words">{status}</span></span>{selectedAvailabilityLabel ? <span className={`inline-flex items-center gap-1 border px-2 py-1 text-11 ${availabilityIsLive ? "border-border-pg-strong font-semibold text-text-pg" : "border-border-pg text-text-pg-muted"}`}>{availabilityIsLive ? <Check className="h-3 w-3" /> : null}{selectedAvailabilityLabel}</span> : null}</div><h2 className="mt-4 text-xl font-semibold text-text-pg sm:text-2xl">{selectedName}</h2><p className="mt-3 text-sm leading-6 text-text-pg-muted">{narrative.detail}</p></div>
               <div className="w-full bg-bg-panel-muted p-3 text-left sm:w-auto sm:text-right rounded-lg"><div className="text-11 font-semibold uppercase tracking-[0.14em] text-text-pg-dim">{content.modelId}</div><code className="mt-2 block max-w-full break-all text-xs text-text-pg">{selectedId}</code><div className="mt-3 text-11 font-semibold uppercase tracking-[0.14em] text-text-pg-dim">{content.upstream}</div><code className="mt-2 block max-w-full break-all text-xs text-text-pg-muted">{selectedCatalog?.provider_model_id || "—"}</code></div>
             </div>
             <div className="mt-5 grid gap-px bg-border-pg sm:grid-cols-3 rounded-xl overflow-hidden">
@@ -644,44 +654,26 @@ PUREGAMMA_MODEL=${selectedId}
           </section>
 
           <section className="min-w-0 max-w-full border border-border-pg bg-bg-panel p-4 sm:p-5 rounded-xl">
-            <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4"><div><div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim"><CircleDollarSign className="h-3.5 w-3.5" />02 / {content.pricing}</div><h2 className="mt-2 text-lg font-semibold text-text-pg">{pricingHeading}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-text-pg-muted">{priceComparisonDescription}</p></div>{selectedCatalog?.source_reference ? <a href={selectedCatalog.source_reference} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 border border-border-pg px-2.5 py-2 text-xs text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg rounded-lg"><ExternalLink className="h-3.5 w-3.5" />{content.source}</a> : null}</div>
-            <div className="mt-5 grid gap-3 md:grid-cols-3"><PriceCompare label={zh ? "输入 / cache miss" : "Input / cache miss"} official={official.input} final={final.input} currency={currency} zh={zh} /><PriceCompare label={zh ? "输出" : "Output"} official={official.output} final={final.output} currency={currency} zh={zh} /><PriceCompare label={zh ? "缓存命中" : "Cache hit"} official={official.cache} final={final.cache} currency={currency} zh={zh} /></div>
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4"><div><div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim"><CircleDollarSign className="h-3.5 w-3.5" />{content.pricing}</div><h2 className="mt-2 text-lg font-semibold text-text-pg">{pricingHeading}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-text-pg-muted">{priceComparisonDescription} {tariffPeriod === "peak" && (zh ? "当前为高峰价。" : "Peak rates apply.")}{tariffPeriod === "off_peak" && (zh ? "当前报价为非高峰价。" : "Off-peak rates shown.")}</p></div>{selectedCatalog?.source_reference ? <a href={selectedCatalog.source_reference} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 border border-border-pg px-2.5 py-2 text-xs text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg rounded-lg"><ExternalLink className="h-3.5 w-3.5" />{content.source}</a> : null}</div>
+            <div className={styles.rates}><PriceCompare label={zh ? "输入 / cache miss" : "Input / cache miss"} official={official.input} final={final.input} currency={currency} zh={zh} /><PriceCompare label={zh ? "输出" : "Output"} official={official.output} final={final.output} currency={currency} zh={zh} /><PriceCompare label={zh ? "缓存命中" : "Cache hit"} official={official.cache} final={final.cache} currency={currency} zh={zh} /></div>
             {selectedCatalog?.pricing?.status === "requires_currency_policy" ? <p role="status" className="mt-4 border-l-2 border-border-pg-strong pl-3 text-xs leading-5 text-text-pg-muted">{content.currencyNote}</p> : null}
           </section>
 
           <section className="min-w-0 max-w-full border border-border-pg bg-bg-panel p-4 sm:p-5 rounded-xl">
-            <div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim"><SlidersHorizontal className="h-3.5 w-3.5" />03 / {content.parameters}</div><h2 className="mt-2 text-lg font-semibold text-text-pg">{content.parameters}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-text-pg-muted">{content.parameterDescription}</p>
-            <div className="mt-5 min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain rounded-xl bg-bg-panel-muted"><table className="w-full min-w-[640px] text-left text-xs"><thead className="bg-bg-panel-muted text-11 uppercase tracking-[0.14em] text-text-pg-dim"><tr><th className="px-3 py-3 font-medium">Parameter</th><th className="px-3 py-3 font-medium">Type / range</th><th className="px-3 py-3 font-medium">{zh ? "说明" : "Description"}</th></tr></thead><tbody>{content.parameterRows.map(([name, range, description]) => <tr key={name} className="border-t border-border-pg align-top"><td className="px-3 py-3 font-mono text-text-pg">{name}</td><td className="px-3 py-3 text-text-pg-muted">{range}</td><td className="px-3 py-3 leading-5 text-text-pg-muted">{description}</td></tr>)}</tbody></table></div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal size={18} aria-hidden />{content.parameters}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-text-pg-muted">{content.parameterDescription}</p>
+            <div className="mt-5 min-w-0 overflow-x-auto overscroll-x-contain rounded-xl bg-bg-panel-muted" tabIndex={0} role="region" aria-label={content.parameters}><table className="w-full min-w-[640px] text-left text-xs"><thead className="bg-bg-panel-muted text-11 uppercase tracking-[0.14em] text-text-pg-dim"><tr><th className="px-3 py-3 font-medium">{zh ? "参数" : "Parameter"}</th><th className="px-3 py-3 font-medium">{zh ? "类型 / 范围" : "Type / range"}</th><th className="px-3 py-3 font-medium">{zh ? "说明" : "Description"}</th></tr></thead><tbody>{content.parameterRows.map(([name, range, description]) => <tr key={name} className="border-t border-border-pg align-top"><td className="px-3 py-3 font-mono text-text-pg">{name}</td><td className="px-3 py-3 text-text-pg-muted">{range}</td><td className="px-3 py-3 leading-5 text-text-pg-muted">{description}</td></tr>)}</tbody></table></div>
           </section>
 
           <section className="min-w-0 max-w-full border border-border-pg bg-bg-panel p-4 sm:p-5 rounded-xl">
-            <div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim"><ServerCog className="h-3.5 w-3.5" />04 / {content.backend}</div><h2 className="mt-2 text-lg font-semibold text-text-pg">{content.backend}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-text-pg-muted">{content.backendDescription}</p>{selectedCallable ? <div className="mt-5 min-w-0 max-w-full"><CodeBlock language=".env.production" value={snippets.backend} copyLabel={content.copy} copiedLabel={content.copied} /></div> : <p role="status" className="mt-5 rounded-xl bg-bg-panel-muted p-4 text-sm text-text-pg-muted">{zh ? "当前部署尚不能调用此模型，接入示例将在 Gateway 启用且价格审核通过后显示。" : "This model cannot be called on this deployment. Integration examples appear after Gateway is enabled and pricing is approved."}</p>}
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><ServerCog size={18} aria-hidden />{content.backend}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-text-pg-muted">{content.backendDescription}</p>{selectedCallable ? <div className="mt-5 min-w-0 max-w-full"><CodeBlock language=".env.production" value={snippets.backend} copyLabel={content.copy} copiedLabel={content.copied} /></div> : <p role="status" className="mt-5 rounded-xl bg-bg-panel-muted p-4 text-sm text-text-pg-muted">{zh ? "当前部署尚不能调用此模型，接入示例将在 Gateway 启用且价格审核通过后显示。" : "This model cannot be called on this deployment. Integration examples appear after Gateway is enabled and pricing is approved."}</p>}
           </section>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="min-w-0 max-w-full border border-border-pg bg-bg-panel p-4 sm:p-5 rounded-xl"><div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim"><Zap className="h-3.5 w-3.5" />{content.streamTitle}</div><p className="mt-3 text-sm leading-6 text-text-pg-muted">{content.streamDescription}</p>{selectedCallable ? <div className="mt-4"><CodeBlock language="TypeScript" value={snippets.streamTools} copyLabel={content.copy} copiedLabel={content.copied} compact /></div> : null}</section>
             <section className="min-w-0 max-w-full border border-border-pg bg-bg-panel p-4 sm:p-5 rounded-xl"><div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-text-pg-dim"><WalletCards className="h-3.5 w-3.5" />{content.walletTitle}</div><p className="mt-3 text-sm leading-6 text-text-pg-muted">{catalog?.gateway_enabled ? content.walletDescription : zh ? "当前预览未开放 Gateway 充值或 API 付款。" : "API top-ups and payments are unavailable on this preview."}</p><div className="mt-5 border-t border-border-pg pt-4 text-xs leading-5 text-text-pg-muted"><LockKeyhole className="mr-1.5 inline h-3.5 w-3.5 align-text-bottom" />{content.safety}</div></section>
           </div>
-        </main>
-
-        {selectedCallable ? <aside className="order-1 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border-pg bg-bg-panel shadow-card xl:sticky xl:top-6 xl:order-2">
-          <div className="border-b border-border-pg px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-2"><div className="inline-flex items-center gap-2 text-lg font-semibold text-text-pg"><Sparkles className="h-4 w-4" />{content.quickStart}</div><span className="max-w-full overflow-x-auto whitespace-nowrap px-2 py-1 font-mono text-11 text-text-pg-muted rounded-lg bg-bg-panel-muted">{selectedId}</span></div><p className="mt-2 text-sm leading-6 text-text-pg-muted">{content.quickDescription}</p></div>
-          <div className="space-y-5 p-4 sm:p-5">
-            <div><div className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-bg-panel-muted text-xs font-semibold text-text-pg">1</span><div className="min-w-0"><h2 className="font-semibold text-text-pg">{content.stepKey}</h2><p className="mt-1 text-sm leading-6 text-text-pg-muted">{content.stepKeyDescription}</p><Link href={withLocale(locale, "/gateway")} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full border border-border-pg-strong bg-[var(--pg-surface-inverse)] px-4 py-2 text-xs font-semibold text-[var(--pg-text-inverse)] transition hover:shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-pg"><KeyRound className="h-3.5 w-3.5" />{content.createKey}</Link></div></div><div className="mt-4"><CodeBlock language=".env" value={snippets.env} copyLabel={content.copy} copiedLabel={content.copied} compact /></div></div>
-            <div className="border-t border-border-pg pt-5"><div className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-bg-panel-muted text-xs font-semibold text-text-pg">2</span><div className="min-w-0"><h2 className="font-semibold text-text-pg">{content.stepRequest}</h2><p className="mt-1 text-sm leading-6 text-text-pg-muted">{content.stepRequestDescription}</p></div></div><div className="mt-4 min-w-0 flex flex-wrap gap-1 border-b border-border-pg"><CodeTab active={language === "curl"} onClick={() => setLanguage("curl")} label="cURL" /><CodeTab active={language === "python"} onClick={() => setLanguage("python")} label="Python" /><CodeTab active={language === "node"} onClick={() => setLanguage("node")} label="Node.js" /></div><div className="mt-3"><CodeBlock language={tabLabel} value={activeSnippet} copyLabel={content.copy} copiedLabel={content.copied} compact /></div></div>
-            <div className="border-t border-border-pg pt-5"><div className="text-11 font-semibold uppercase tracking-[0.14em] text-text-pg-dim">{content.activeModel}</div><div className="mt-2 flex items-center justify-between gap-3"><div className="min-w-0"><div className="text-sm font-semibold text-text-pg">{selectedName}</div><code className="break-all text-xs text-text-pg-muted">{selectedId}</code></div><Code2 className="h-5 w-5 shrink-0 text-text-pg-dim" /></div><p className="mt-3 text-xs leading-5 text-text-pg-muted">{content.stack}</p></div>
-          </div>
-          <div className="border-t border-border-pg px-4 py-4 text-xs leading-5 text-text-pg-muted sm:px-5"><Terminal className="mr-1.5 inline h-3.5 w-3.5 align-text-bottom" />{content.catalogNote}</div>
-        </aside> : <aside className="order-1 min-w-0 max-w-full rounded-2xl border border-border-pg bg-bg-panel p-5 shadow-card xl:sticky xl:top-6 xl:order-2"><div className="section-eyebrow">{content.quickStart}</div><h2 className="mt-3 font-display text-xl font-semibold tracking-[-0.04em]">{zh ? "调用尚未开放" : "API calls are not available"}</h2><p className="mt-3 text-sm leading-6 text-text-pg-muted">{zh ? "此部署的 Gateway 尚未启用，或当前模型与价格尚未获准调用。目录可用于了解模型，暂不提供可复制的请求示例。" : "Gateway is disabled here, or this model and its price are not approved for calls. You can review the catalog; request examples are hidden until the route is ready."}</p><div className="mt-5 rounded-xl bg-bg-panel-muted p-3 text-xs text-text-pg-muted">{selectedAvailabilityLabel}</div></aside>}
-      </div> : <div role="status" className="mt-6 rounded-2xl bg-bg-panel-muted p-6 text-sm text-text-pg-muted">{catalog?.unavailable ? modelCopy.preview.catalogUnavailable : catalog ? modelCopy.preview.catalogEmpty : modelCopy.stateChecking}</div>}
+        </div>
+      )}
     </div>
   );
-}
-
-function ChevronMark({ active }: { active: boolean }) {
-  return <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${active ? "border-border-pg-strong bg-[var(--pg-surface-inverse)] text-[var(--pg-text-inverse)]" : "border-border-pg text-text-pg-dim"}`}><ArrowRight className="h-3.5 w-3.5" /></span>;
-}
-
-function CodeTab({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
-  return <button type="button" onClick={onClick} className={`min-h-10 border-b-2 px-3 py-2 text-xs transition ${active ? "border-text-pg text-text-pg" : "border-transparent text-text-pg-muted hover:text-text-pg"}`}>{label}</button>;
 }

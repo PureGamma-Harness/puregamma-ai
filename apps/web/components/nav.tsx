@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, BookOpen, Bot, BrainCircuit, BriefcaseBusiness, Chrome, Code2, CreditCard, FlaskConical, Gauge, HeartHandshake, LayoutDashboard, LifeBuoy, Menu, MessageCircle, Network, Newspaper, Smartphone, UserRound, X, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, BrainCircuit, BriefcaseBusiness, Chrome, Code2, CreditCard, FlaskConical, Gauge, HeartHandshake, LayoutDashboard, LifeBuoy, Menu, MessageCircle, Network, Newspaper, Smartphone, UserRound, X, type LucideIcon } from "lucide-react";
 import { AppearanceControls } from "@/components/appearance-controls";
 import { BrandLockup } from "@/components/brand-lockup";
 import { PlanBadge, Badge } from "@/components/puregamma";
@@ -22,6 +22,7 @@ import { Chronosphere } from "@/components/chrono/chronosphere";
 import { PluginRuntime } from "@/plugins/core/runtime";
 import { usePluginNavItems } from "@/plugins/core/services/navigation";
 import { Button } from "@/components/ui";
+import styles from "./navigation.module.css";
 
 type NavItem = {
   href: string;
@@ -35,6 +36,10 @@ type NavGroup = {
 };
 
 type StoredUser = SessionUserState;
+
+const accountEntryPaths = new Set(["/login", "/signup", "/forgot-password", "/reset-password", "/verify-email"]);
+const publicPaths = new Set(["/", "/pricing", "/api", ...accountEntryPaths]);
+const relayUrl = "https://new.puregamma.ai/omniroute";
 
 const groups: NavGroup[] = [
   {
@@ -75,7 +80,7 @@ function AuthExpiredRedirector({ locale }: { locale: Locale }) {
   const pathname = usePathname();
   useEffect(() => {
     const handler = () => {
-      const returnTo = stripLocale(pathname || "/");
+      const returnTo = pathname + window.location.search + window.location.hash;
       router.replace(withLocale(locale, `/login?returnTo=${encodeURIComponent(returnTo)}`));
     };
     window.addEventListener(AUTH_EXPIRED_EVENT, handler);
@@ -123,6 +128,7 @@ function PluginNavSection({ locale, onNavigate }: { locale: Locale; onNavigate?:
 export function AppShell({ children, locale }: { children: ReactNode; locale: Locale }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const pathname = usePathname();
+  const publicNavigation = publicPaths.has(stripLocale(pathname || "/"));
   // The root <html> element is shared across locales; keep its lang accurate
   // for SEO and assistive technology.
   useEffect(() => {
@@ -143,16 +149,14 @@ export function AppShell({ children, locale }: { children: ReactNode; locale: Lo
   return (
     <LocaleProvider locale={locale}>
       <PluginRuntime>
-        <div className="relative min-h-screen">
+        <div className={`relative min-h-screen ${styles.shell}`}>
           <Chronosphere />
           <AuthExpiredRedirector locale={locale} />
-        <SidebarNav locale={locale} />
-        <MobileNavDrawer locale={locale} open={mobileNavOpen} onClose={closeMobileNav} />
-
-        <div className="lg:pl-[284px]">
-          <TopStatusBar locale={locale} menuOpen={mobileNavOpen} onMenuClick={() => setMobileNavOpen(true)} />
-
-            <main className="mx-auto max-w-[1440px] px-4 py-5 md:px-6">
+          {!publicNavigation && <SidebarNav locale={locale} />}
+          <div className={publicNavigation ? undefined : styles.workspace}>
+            <TopStatusBar locale={locale} publicNavigation={publicNavigation} menuOpen={mobileNavOpen} onMenuClick={() => setMobileNavOpen(true)} />
+            <MobileNavDrawer locale={locale} open={mobileNavOpen} onClose={closeMobileNav} publicNavigation={publicNavigation} />
+            <main className={publicNavigation ? styles.landingMain : "mx-auto max-w-[1440px] px-4 py-5 md:px-6"}>
               {children}
             </main>
           </div>
@@ -162,7 +166,7 @@ export function AppShell({ children, locale }: { children: ReactNode; locale: Lo
   );
 }
 
-export function MobileNavDrawer({ locale, open, onClose }: { locale: Locale; open: boolean; onClose: () => void }) {
+export function MobileNavDrawer({ locale, open, onClose, publicNavigation = false }: { locale: Locale; open: boolean; onClose: () => void; publicNavigation?: boolean }) {
   const pathname = usePathname();
   const activePathname = stripLocale(pathname);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -178,7 +182,7 @@ export function MobileNavDrawer({ locale, open, onClose }: { locale: Locale; ope
   useDialogFocus(open, panelRef, onClose);
   return (
     <>
-      {open ? <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden" onClick={onClose} aria-hidden /> : null}
+      {open ? <div className={`fixed inset-0 z-40 bg-black/40 backdrop-blur-sm ${publicNavigation ? "" : "lg:hidden"}`} onClick={onClose} aria-hidden /> : null}
       <div
         ref={panelRef}
         id="mobile-primary-nav"
@@ -187,13 +191,13 @@ export function MobileNavDrawer({ locale, open, onClose }: { locale: Locale; ope
         aria-hidden={open ? undefined : true}
         aria-label={locale === "zh" ? "主导航" : "Primary navigation"}
         data-state={open ? "open" : "closed"}
-        className={`fixed inset-y-3 left-3 z-50 flex w-80 max-w-[85vw] transform flex-col rounded-2xl border border-border-pg bg-bg-app p-5 shadow-2xl duration-200 motion-reduce:transition-none lg:hidden ${open ? "visible translate-x-0 transition-transform" : "invisible -translate-x-[calc(100%+1.5rem)] transition-[transform,visibility]"}`}
+        className={`fixed inset-y-3 left-3 z-50 flex w-80 max-w-[85vw] transform flex-col rounded-2xl border border-border-pg bg-bg-app p-5 shadow-2xl duration-200 motion-reduce:transition-none ${styles.drawer} ${publicNavigation ? "" : "lg:hidden"} ${open ? "visible translate-x-0 transition-transform" : "invisible -translate-x-[calc(100%+1.5rem)] transition-[transform,visibility]"}`}
       >
         <div className="flex items-center justify-between gap-2">
-          <Link href={withLocale(locale, "/")} className="flex min-w-0 items-center text-text-pg">
+          <Link href={withLocale(locale, "/")} onClick={onClose} className="flex min-w-0 items-center text-text-pg">
             <BrandLockup size="compact" />
           </Link>
-          <Button variant="secondary" type="button" onClick={onClose} aria-label={locale === "zh" ? "关闭导航" : "Close navigation"} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg"><X className="h-4 w-4" /></Button>
+          <Button iconOnly variant="secondary" type="button" onClick={onClose} aria-label={locale === "zh" ? "关闭导航" : "Close navigation"} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg"><X className="h-4 w-4" /></Button>
         </div>
         <nav className="mt-6 flex-1 space-y-7 overflow-y-auto" aria-label={locale === "zh" ? "主导航" : "Primary navigation"}>
           {groups.map((group) => (
@@ -213,30 +217,21 @@ export function MobileNavDrawer({ locale, open, onClose }: { locale: Locale; ope
               </div>
             </div>
           ))}
+          <div className="space-y-1">
+            <a href={relayUrl} className="nav-item"><Network className="nav-icon" aria-hidden />OmniRoute</a>
+            <Link href={withLocale(locale, "/pricing")} onClick={onClose} className="nav-item">
+              <CreditCard className="nav-icon" aria-hidden />{locale === "zh" ? "定价" : "Pricing"}
+            </Link>
+          </div>
           <PluginNavSection locale={locale} onNavigate={onClose} />
         </nav>
         <Link href={withLocale(locale, "/account#imessage-bind")} onClick={onClose} className="flex items-center gap-2 border border-border-pg bg-bg-panel-muted px-3 py-2 text-sm text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg rounded-lg">
           <MessageCircle className="h-4 w-4" aria-hidden />
           {locale === "zh" ? "绑定 iMessage" : "Bind iMessage"}
         </Link>
-        {/*
-          Language and appearance moved here from the small-screen header.
-
-          They were removed from the top bar because that row also held the
-          wordmark, and the flex algorithm resolved the competition by
-          compressing the brand to 65px — the brand lost and the secondary
-          controls won. Keeping them reachable (rather than deleting them) is
-          what makes that a layout fix instead of a feature removal. This block
-          is hidden from `md` up, where the top bar has room for them again.
-        */}
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-pg pt-3 md:hidden" data-testid="nav-secondary-controls">
-          <span className="text-xs text-text-pg-dim">
-            {locale === "zh" ? "显示与外观" : "Display & appearance"}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <LanguageSwitcher compact />
-            <AppearanceControls locale={locale} showFontScale={false} />
-          </div>
+        <div className={styles.drawerSettings} data-testid="nav-secondary-controls">
+          <LanguageSwitcher compact />
+          <AppearanceControls locale={locale} showFontScale={publicNavigation} />
         </div>
       </div>
     </>
@@ -247,14 +242,12 @@ export function SidebarNav({ locale }: { locale: Locale }) {
   const pathname = usePathname();
   const activePathname = stripLocale(pathname);
   return (
-    <aside className="shell-rail hidden flex-col p-5 lg:flex">
-      <Link href={withLocale(locale, "/")} className="flex items-center text-text-pg"><BrandLockup />
-      </Link>
-      <div className="mt-8 text-[0.64rem] font-semibold uppercase tracking-[0.17em] text-text-pg-dim">{locale === "zh" ? "研究工作台" : "Analysis workspace"}</div>
-      <div className="mt-4">
-        <div className="flex items-center gap-2"><LanguageSwitcher compact /><AppearanceControls locale={locale} /></div>
+    <aside className={`shell-rail hidden flex-col lg:flex ${styles.rail}`}>
+      <div className={styles.railHeader}>
+        <Link href={withLocale(locale, "/")} className="flex items-center text-text-pg"><BrandLockup /></Link>
+        <span>{locale === "zh" ? "研究工作台" : "Analysis workspace"}</span>
       </div>
-      <nav className="shell-nav mt-7 flex-1 space-y-7 overflow-y-auto pr-1">
+      <nav className="shell-nav flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label={locale === "zh" ? "主导航" : "Primary navigation"}>
         {groups.map((group) => (
           <div key={group.labelKey}>
             <div className="mb-2 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-text-pg-dim">{t(locale, group.labelKey)}</div>
@@ -263,7 +256,7 @@ export function SidebarNav({ locale }: { locale: Locale }) {
                 const Icon = item.icon;
                 const active = item.href === "/" ? activePathname === "/" : activePathname.startsWith(item.href);
                 return (
-                  <Link key={item.href} href={withLocale(locale, item.href)} className={`nav-item ${active ? "nav-active" : ""}`}>
+                  <Link key={item.href} href={withLocale(locale, item.href)} aria-current={active ? "page" : undefined} className={`nav-item ${active ? "nav-active" : ""}`}>
                     <Icon className="nav-icon" aria-hidden />
                     {t(locale, item.labelKey)}
                   </Link>
@@ -272,21 +265,29 @@ export function SidebarNav({ locale }: { locale: Locale }) {
             </div>
           </div>
         ))}
+        <a href={relayUrl} className="nav-item"><Network className="nav-icon" aria-hidden />OmniRoute</a>
         <PluginNavSection locale={locale} />
       </nav>
-      <Link href={withLocale(locale, "/account#imessage-bind")} className="mt-3 flex shrink-0 items-center gap-2 border border-border-pg bg-bg-panel-muted px-3 py-2 text-sm text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg rounded-lg">
-        <MessageCircle className="h-4 w-4" aria-hidden />
-        {locale === "zh" ? "绑定 iMessage" : "Bind iMessage"}
-      </Link>
+      <div className={styles.railFooter}>
+        <Link href={withLocale(locale, "/account#imessage-bind")} className={styles.bindLink}>
+          <MessageCircle className="h-4 w-4" aria-hidden />
+          {locale === "zh" ? "绑定 iMessage" : "Bind iMessage"}
+        </Link>
+        <div className={styles.railSettings}>
+          <LanguageSwitcher compact />
+          <AppearanceControls locale={locale} />
+        </div>
+      </div>
     </aside>
   );
 }
 
-export function TopStatusBar({ locale, onMenuClick, menuOpen = false }: { locale: Locale; onMenuClick: () => void; menuOpen?: boolean }) {
+export function TopStatusBar({ locale, onMenuClick, menuOpen = false, publicNavigation = false }: { locale: Locale; onMenuClick: () => void; menuOpen?: boolean; publicNavigation?: boolean }) {
   const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
   const pathname = usePathname();
-  const dashboardRoute = stripLocale(pathname || "/") === "/dashboard";
   const activePath = stripLocale(pathname || "/");
+  const dashboardRoute = activePath === "/dashboard";
+  const showAccountLinks = !storedUser && !accountEntryPaths.has(activePath);
   const activeNavItem = groups.flatMap((group) => group.items).find((item) => activePath === item.href || activePath.startsWith(`${item.href}/`));
   const activeLabel = activeNavItem ? t(locale, activeNavItem.labelKey) : activePath === "/" ? (locale === "zh" ? "概览" : "Overview") : (locale === "zh" ? "工作台" : "Workspace");
   const refreshUser = useCallback(async () => {
@@ -324,58 +325,55 @@ export function TopStatusBar({ locale, onMenuClick, menuOpen = false }: { locale
     };
   }, [refreshUser]);
   return (
-    <header className="shell-chrome">
-      <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-5 sm:py-3">
-        {/*
-          Small-screen header order: menu, BRAND, primary action.
-          The brand sits second and is allowed to keep its natural width
-          (`shrink-0`). It used to be the only shrinkable item in a row that also
-          held the language switcher and four appearance buttons, so at 390px the
-          flex algorithm squeezed it to 65px and the wordmark rendered as
-          "PureG…" — the brand was unreadable on the device most visitors use.
-          The fix is to stop competing for that space: the language switcher and
-          appearance controls moved into the drawer, where they are still
-          reachable, and the brand is no longer compressible. Font size was not
-          reduced to make things fit.
-        */}
-        <Button variant="secondary" type="button" onClick={onMenuClick} aria-label={locale === "zh" ? "打开导航" : "Open navigation"} aria-expanded={menuOpen} aria-controls="mobile-primary-nav" aria-haspopup="dialog" className="grid h-9 w-9 shrink-0 place-items-center lg:hidden rounded-lg" data-testid="nav-menu-button"><Menu className="h-4 w-4" /></Button>
+    <header className={`shell-chrome ${styles.bar}`}>
+      <div className={styles.barInner}>
+        <Button iconOnly variant="secondary" type="button" onClick={onMenuClick} aria-label={locale === "zh" ? "打开导航" : "Open navigation"} aria-expanded={menuOpen} aria-controls="mobile-primary-nav" aria-haspopup="dialog" className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg ${publicNavigation ? "" : "lg:hidden"}`} data-testid="nav-menu-button"><Menu className="h-4 w-4" /></Button>
         <Link
           href={withLocale(locale, "/")}
-          className="flex shrink-0 items-center whitespace-nowrap text-text-pg lg:hidden"
+          className={`flex shrink-0 items-center whitespace-nowrap text-text-pg ${publicNavigation ? "" : "lg:hidden"}`}
           data-testid="nav-brand"
         >
           <BrandLockup size="small" />
           <span className="sr-only">{locale === "zh" ? "，返回首页" : ", back to home"}</span>
         </Link>
-        <div className="hidden items-center gap-2 text-sm lg:flex">
-          <span className="text-text-pg-dim">{locale === "zh" ? "工作台" : "Workspace"}</span>
-          <span className="text-text-pg-dim">/</span>
-          <span className="font-medium text-text-pg">{activeLabel}</span>
-        </div>
-        <div className="hidden items-center gap-2 text-xs md:flex">
-          {!dashboardRoute ? <TopClock locale={locale} /> : null}
+        {publicNavigation ? (
+          <nav className={styles.publicLinks} aria-label={locale === "zh" ? "产品导航" : "Product navigation"}>
+            <Link href={withLocale(locale, "/dashboard")}>{locale === "zh" ? "研究工作台" : "Workspace"}</Link>
+            <a href={relayUrl}>OmniRoute</a>
+            <Link href={withLocale(locale, "/api")} aria-current={activePath === "/api" ? "page" : undefined}>{locale === "zh" ? "API 文档" : "API docs"}</Link>
+            <Link href={withLocale(locale, "/pricing")} aria-current={activePath === "/pricing" ? "page" : undefined}>{locale === "zh" ? "定价" : "Pricing"}</Link>
+          </nav>
+        ) : (
+          <div className="hidden items-center gap-2 text-sm lg:flex">
+            <span className="text-text-pg-muted">{locale === "zh" ? "工作台" : "Workspace"}</span>
+            <span className={styles.crumbDivider} aria-hidden>/</span>
+            <span className="font-medium text-text-pg">{activeLabel}</span>
+          </div>
+        )}
+        <div className="ml-auto hidden items-center gap-2 text-xs md:flex">
+          {publicNavigation && <><LanguageSwitcher compact /><AppearanceControls locale={locale} showFontScale={false} /></>}
+          {!publicNavigation && !dashboardRoute && <TopClock locale={locale} />}
           {storedUser ? <PlanBadge plan={storedUser.plan || "Free"} tier={storedUser.membership_tier} locale={locale} /> : null}
-          {storedUser ? <Badge tone="neutral">{`${storedUser.credit_balance ?? 0} credits`}</Badge> : null}
+          {storedUser ? <span className="hidden xl:inline-flex"><Badge tone="neutral">{`${storedUser.credit_balance ?? 0} credits`}</Badge></span> : null}
           {storedUser ? (
             <Link href={withLocale(locale, "/account")} className="ml-2 flex items-center gap-2 border border-border-pg bg-bg-panel-muted px-2 py-1 hover:border-border-pg-strong rounded-lg">
               {storedUser.avatar_url ? <span aria-hidden className="h-5 w-5 rounded-full bg-cover bg-center" style={{ backgroundImage: `url(${storedUser.avatar_url})` }} /> : null}
               {storedUser.auth_provider === "google" ? <Chrome className="h-3.5 w-3.5" aria-label="Google" /> : null}
               <span className="max-w-[140px] truncate">{storedUser.name || storedUser.email}</span>
             </Link>
-          ) : (
+          ) : showAccountLinks ? (
             <>
-              <Link href={withLocale(locale, "/signup")} className="ml-2 rounded-full border border-border-pg-strong bg-[var(--pg-surface-inverse)] px-3.5 py-1.5 text-xs font-semibold text-[var(--pg-text-inverse)]">{t(locale, "common.nav.signup")}</Link>
-              <Link href={withLocale(locale, "/login")} className="rounded-full border border-border-pg px-3.5 py-1.5 text-xs text-text-pg hover:border-border-pg-strong">{t(locale, "common.nav.signin")}</Link>
+              <Link href={withLocale(locale, "/signup")} className={styles.signup}>{t(locale, "common.nav.signup")}</Link>
+              <Link href={withLocale(locale, "/login")} className={styles.signin}>{t(locale, "common.nav.signin")}</Link>
             </>
-          )}
+          ) : null}
         </div>
-        {/* Only the primary action competes with the brand here; everything
-            secondary lives in the drawer. */}
-        <div className="flex shrink-0 items-center gap-2 text-xs text-text-pg-muted md:hidden">
-          {storedUser ? null : (
-            <Link href={withLocale(locale, "/signup")} className="whitespace-nowrap rounded-full border border-border-pg-strong bg-[var(--pg-surface-inverse)] px-3 py-1.5 font-semibold text-[var(--pg-text-inverse)]">{t(locale, "common.nav.signup")}</Link>
-          )}
-        </div>
+        {showAccountLinks && (
+          <div className={styles.mobileActions}>
+            <Link href={withLocale(locale, "/login")} className={styles.signin}>{t(locale, "common.nav.signin")}</Link>
+            <Link href={withLocale(locale, "/signup")} className={styles.signup}>{t(locale, "common.nav.signup")}</Link>
+          </div>
+        )}
       </div>
     </header>
   );

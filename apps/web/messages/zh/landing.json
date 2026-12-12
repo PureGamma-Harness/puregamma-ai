@@ -13,9 +13,38 @@
   },
   "hero": {
     "eyebrow": "面向二级市场的 AI 决策支持",
-    "headline": "让下一步决策更清晰。",
+    "headline": "让下一步\n决策更清晰。",
     "subheadline": "用有来源的研究理解市场方向、验证机会，并结合清晰的风险背景评估 Long Gamma 策略。",
     "primaryCta": "开始对话"
+  },
+  "workspace": {
+    "promptTitle": "从一个研究问题开始",
+    "promptHint": "选择问题，在 Agent 对话中编辑。",
+    "prompts": [
+      {
+        "topic": "市场结构",
+        "question": "资金费率和未平仓量能否解释 BTC 的这次波动？"
+      },
+      {
+        "topic": "来源核验",
+        "question": "哪些独立来源可以印证或质疑一个市场催化事件？"
+      },
+      {
+        "topic": "期权研究",
+        "question": "评估 Long Gamma 持仓时，如何权衡隐含波动率和 Theta 成本？"
+      }
+    ],
+    "quickstart": "API 快速接入",
+    "price": "查看定价",
+    "researchTitle": "研究工作台",
+    "runTitle": "研究任务",
+    "runDetail": "打开研究任务，查看过程和证据。",
+    "briefTitle": "研究报告",
+    "briefDetail": "阅读研究结论，追溯简报的信息来源。",
+    "optionsTitle": "期权研究",
+    "optionsDetail": "查看波动率、希腊字母与流动性。",
+    "gatewayTitle": "开发者 API",
+    "modelDetail": "模型详情"
   },
   "engine": {
     "eyebrow": "PG AI 研究引擎",

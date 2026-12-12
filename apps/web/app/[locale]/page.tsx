@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { BrandOrbit } from "@/components/brand-orbit";
-import { Badge } from "@/components/puregamma";
+import { ArrowRight, ArrowUpRight, BookOpen, Code2, FlaskConical, Layers3, MessageSquare, Radio } from "lucide-react";
 import { LandingFooterRotator } from "@/components/landing-footer-rotator";
 import { ModelUpgradePreview } from "@/components/model-upgrade";
 import { TradingArchitecture } from "@/components/trading-architecture";
@@ -11,6 +9,7 @@ import { flashAvailability } from "@/lib/model-catalog";
 import { localizedMetadata } from "@/lib/metadata";
 import { getMessageNamespace } from "@/lib/translations";
 import { isLocale, type Locale, withLocale } from "@/i18n/routing";
+import styles from "./landing.module.css";
 
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
   const locale = isLocale(params.locale) ? params.locale : "en";
@@ -20,48 +19,90 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
 export default async function LandingPage({ params }: { params: { locale: Locale } }) {
   const locale = params.locale;
   const copy = getMessageNamespace(locale, "landing");
+  const desk = copy.workspace;
+  const titlePhrases = copy.hero.headline.split("\n");
   const modelCopy = getMessageNamespace(locale, "model-upgrade");
-  // Server-rendered from the catalog this deployment actually serves, so the
-  // green "published" tone can never outrun the Gateway itself.
   const catalog = await getGatewayCatalog(locale);
-  const availability = flashAvailability(catalog);
+  const { state } = flashAvailability(catalog);
+  const modelStates = {
+    available: modelCopy.stateLive,
+    pending: modelCopy.statePending,
+    unavailable: modelCopy.stateUnavailable,
+    unknown: modelCopy.stateUnverified,
+  };
+  const catalogState = catalog && !catalog.gateway_enabled ? modelCopy.stateGatewayOff : modelStates[state];
+  const chat = withLocale(locale, "/chat");
+  const destinations = [
+    { href: "/research", title: desk.runTitle, detail: desk.runDetail, Icon: FlaskConical },
+    { href: "/reports", title: desk.briefTitle, detail: desk.briefDetail, Icon: BookOpen },
+    { href: "/options", title: desk.optionsTitle, detail: desk.optionsDetail, Icon: Layers3 },
+  ];
 
   return (
-    <div className="space-y-12 py-4 md:space-y-16">
-      <section className="rounded-3xl border border-border-pg bg-bg-panel p-6 shadow-panel md:p-10 lg:p-12">
-        <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="model-announcement" data-model-availability={availability.state}>
-          <Badge tone="neutral">
-            <span className="inline-flex items-center gap-1.5">{availability.state === "available" ? modelCopy.announcement : `${locale === "zh" ? "Agent 默认模型" : "Agent default"} · ${modelCopy.modelName}`}</span>
-          </Badge>
-          <span className="text-text-pg-muted">{modelCopy.announcementDetail}</span>
-          {availability.state !== "available" ? <Badge tone="neutral">{catalog && !catalog.gateway_enabled ? modelCopy.stateGatewayOff : availability.state === "unknown" ? modelCopy.stateUnverified : modelCopy.statePending}</Badge> : null}
-        </div>
-        <div className="grid gap-10 pb-5 pt-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:pb-10 lg:pt-16">
-          <div>
-            <div className="section-eyebrow flex items-center gap-3"><span className="h-px w-5 bg-border-pg-strong" />{copy.hero.eyebrow}</div>
-            <h1 className="mt-7 max-w-3xl font-display text-[clamp(2.7rem,5.4vw,5.5rem)] font-semibold leading-[0.99] tracking-[-0.065em] text-text-pg">{copy.hero.headline}</h1>
-            <p className="mt-7 max-w-xl text-base leading-8 text-text-pg-muted">{copy.hero.subheadline}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={withLocale(locale, "/chat")} className="inline-flex min-h-12 items-center gap-3 rounded-full border border-border-pg-strong bg-[var(--pg-surface-inverse)] px-5 py-3 text-sm font-semibold text-[var(--pg-text-inverse)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-pg">
-                {copy.hero.primaryCta} <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link href={withLocale(locale, "/api")} className="inline-flex min-h-12 items-center gap-2 rounded-full border border-border-pg px-5 py-3 text-sm font-medium text-text-pg transition hover:border-border-pg-strong hover:bg-bg-panel-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-pg">
-                {locale === "zh" ? "API 快速接入" : "API Quickstart"} <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link href={withLocale(locale, "/pricing")} className="inline-flex min-h-12 items-center gap-2 rounded-full border border-border-pg px-5 py-3 text-sm font-medium text-text-pg transition hover:border-border-pg-strong hover:bg-bg-panel-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-pg">
-                {locale === "zh" ? "查看定价" : "View pricing"} <ArrowRight className="h-4 w-4" />
-              </Link>
+    <div className={styles.landing} lang={locale}>
+      <section className={styles.cover} aria-labelledby="landing-title">
+        <div className={styles.coverContent}>
+          <div className={styles.intro}>
+            <p className={styles.eyebrow}><span aria-hidden />{copy.hero.eyebrow}</p>
+            <h1 id="landing-title" aria-label={titlePhrases.join("")}>
+              {titlePhrases.length === 1 ? copy.hero.headline : titlePhrases.map((phrase) => (
+                <span key={phrase} className={styles.titlePhrase}>{phrase}</span>
+              ))}
+            </h1>
+            <p className={styles.summary}>{copy.hero.subheadline}</p>
+            <div className={styles.actions}>
+              <Link className={styles.primary} href={chat}>{copy.hero.primaryCta}<ArrowRight aria-hidden size={17} /></Link>
+              <Link className={styles.secondary} href={withLocale(locale, "/api")}><Code2 aria-hidden size={17} />{desk.quickstart}</Link>
             </div>
           </div>
-          <BrandOrbit locale={locale} />
+
+          <div className={styles.promptPanel}>
+            <span className={styles.promptIcon} aria-hidden><MessageSquare size={21} /></span>
+            <h2>{desk.promptTitle}</h2>
+            <p>{desk.promptHint}</p>
+            <ul className={styles.prompts}>
+              {desk.prompts.map(({ topic, question }) => (
+                <li key={topic}>
+                  <Link href={{ pathname: chat, query: { prompt: question } }} prefetch={false}>
+                    <span><strong>{topic}</strong><span>{question}</span></span>
+                    <ArrowUpRight aria-hidden size={16} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className={styles.release} data-testid="model-announcement" data-model-availability={state}>
+          <Radio aria-hidden size={16} />
+          <span>{state === "available" ? modelCopy.announcement : `${modelCopy.modelName} · ${catalogState}`}</span>
+          <a href="#developer-api">{desk.modelDetail}<ArrowRight aria-hidden size={13} /></a>
         </div>
       </section>
 
-      <ModelUpgradePreview locale={locale} catalog={catalog} />
+      <section className={styles.workspace} aria-labelledby="research-desk-title">
+        <h2 id="research-desk-title">{desk.researchTitle}</h2>
+        <div className={styles.destinations}>
+          {destinations.map(({ href, title, detail, Icon }) => (
+            <Link key={href} href={withLocale(locale, href)} className={styles.destination}>
+              <Icon className={styles.destinationIcon} aria-hidden size={21} />
+              <h3>{title}<ArrowUpRight aria-hidden size={16} /></h3>
+              <p>{detail}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section id="developer-api" className={styles.developer} aria-labelledby="developer-api-title">
+        <div className={styles.sectionHeader}>
+          <h2 id="developer-api-title">{desk.gatewayTitle}</h2>
+          <Link href={withLocale(locale, "/pricing")}>{desk.price}<ArrowUpRight aria-hidden size={16} /></Link>
+        </div>
+        <ModelUpgradePreview locale={locale} catalog={catalog} />
+      </section>
 
       <TradingArchitecture locale={locale} />
-
-      <LandingFooterRotator slides={copy.footerSlides} />
+      {state === "available" && <LandingFooterRotator slides={copy.footerSlides} />}
     </div>
   );
 }

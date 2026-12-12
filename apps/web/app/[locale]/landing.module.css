@@ -1,0 +1,181 @@
+.landing {
+  --gold: #f3c471;
+  --link: #78501c;
+  display: grid;
+  gap: clamp(2rem, 4vw, 3.5rem);
+  min-width: 0;
+  padding-block: .25rem 2rem;
+}
+
+:global([data-theme="dark"]) .landing { --link: #edbd70; }
+
+.cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #423a2e;
+  border-radius: 24px;
+  color: #fcf8ed;
+  background: #1a1916;
+}
+
+/* Two fixed contour fields, clipped by the cover. Their shape carries no market data. */
+.cover::before,
+.cover::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.cover::before {
+  inset: 0;
+  background: radial-gradient(ellipse at 86% 16%, #4b3a23, transparent 54%);
+}
+.cover::after {
+  inset: -65% -30% -70% 34%;
+  transform: rotate(-24deg);
+  background: repeating-radial-gradient(ellipse at center, transparent 0 11px, #ddac5f40 12px, transparent 13px 20px);
+  mask-image: linear-gradient(95deg, transparent 5%, black 57%, transparent);
+}
+
+.coverContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5.5rem);
+  padding: clamp(1.5rem, 4.5vw, 4.5rem);
+}
+.intro { min-width: 0; }
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  color: var(--gold);
+  font-size: .72rem;
+  font-weight: 650;
+  letter-spacing: .075em;
+}
+.eyebrow span { width: 1.8rem; height: 2px; background: currentColor; }
+.intro h1 {
+  max-width: 12ch;
+  margin: 1.3rem 0 0;
+  color: #fcf8ed;
+  font: 650 clamp(2.65rem, 5.7vw, 5.4rem)/1.04 "Space Grotesk", system-ui, sans-serif;
+  letter-spacing: -.058em;
+  text-wrap: balance;
+}
+.titlePhrase { display: inline-block; }
+.intro h1:lang(zh) { max-width: 8em; line-height: 1.14; letter-spacing: -.035em; }
+.summary {
+  max-width: 48ch;
+  margin: 1.25rem 0 0;
+  color: #d8d3c9;
+  font-size: clamp(1rem, 1.25vw, 1.12rem);
+  line-height: 1.7;
+}
+.actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.8rem; }
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 46px;
+  padding: .65rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: 50px;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.primary { color: #251d0f; background: var(--gold); }
+.primary:hover { background: #ffda96; }
+.secondary { color: #eee9df; border-color: #73695b; background: #27251f; }
+.secondary:hover { border-color: var(--gold); }
+
+.promptPanel {
+  min-width: 0;
+  padding: clamp(1.1rem, 2.25vw, 2rem);
+  border: 1px solid #6b5c46;
+  border-radius: 17px;
+  background: #24221ef5;
+  box-shadow: 0 16px 40px #0004;
+}
+.promptIcon { display: inline-flex; color: var(--gold); }
+.promptPanel h2 { margin-top: .65rem; color: #fcf8ed; font-size: clamp(1.2rem, 2vw, 1.6rem); font-weight: 620; line-height: 1.3; letter-spacing: -.03em; }
+.promptPanel p { margin-top: .35rem; color: #c7c0b4; font-size: .84rem; line-height: 1.5; }
+.prompts { margin: 1.1rem 0 0; padding: 0; list-style: none; }
+.prompts li { border-top: 1px solid #4b453b; }
+.prompts a { display: flex; align-items: center; justify-content: space-between; gap: 1.1rem; min-height: 50px; padding-block: .7rem; }
+.prompts li:last-child a { padding-bottom: .1rem; }
+.prompts a > span { display: grid; gap: .18rem; }
+.prompts strong { color: var(--gold); font-size: .75rem; font-weight: 650; }
+.prompts a span span { color: #eee9e0; font-size: .86rem; line-height: 1.48; }
+.prompts a > svg { flex: none; color: #c1b6a3; }
+.prompts a:hover span span { text-decoration: underline; text-underline-offset: .2em; }
+
+.release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .7rem;
+  padding: .65rem clamp(1.5rem, 4.5vw, 4.5rem);
+  border-top: 1px solid #534a3c;
+  color: #ece7dc;
+  background: #191815;
+  font-size: .8rem;
+}
+.release > svg { flex: none; color: var(--gold); }
+.release a, .sectionHeader a {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.release a { color: var(--gold); margin-inline-start: auto; }
+.release a:hover, .sectionHeader a:hover { text-decoration: underline; text-underline-offset: .2em; }
+
+.workspace > h2, .sectionHeader h2 {
+  margin: 0;
+  font: 620 clamp(1.55rem, 2.6vw, 2.3rem)/1.2 "Space Grotesk", system-ui, sans-serif;
+  letter-spacing: -.045em;
+  color: var(--foreground);
+}
+.destinations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; margin-top: 1rem; }
+.destination {
+  display: block;
+  min-width: 0;
+  padding: clamp(1rem, 1.8vw, 1.55rem);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--panel);
+}
+.destination:hover { border-color: var(--link); }
+.destinationIcon { color: var(--link); }
+.destination h3 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .9rem 0 .35rem; color: var(--foreground); font-size: 1.1rem; font-weight: 630; }
+.destination h3 svg { flex: none; color: var(--link); }
+.destination p { color: var(--muted); font-size: .875rem; line-height: 1.55; }
+.developer { min-width: 0; scroll-margin-top: 6rem; }
+.sectionHeader { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .7rem; }
+.sectionHeader a { color: var(--link); }
+.landing a:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
+.cover a:focus-visible { outline-color: var(--gold); }
+
+@media (max-width: 800px) {
+  .coverContent { grid-template-columns: 1fr; }
+  .intro h1 { max-width: 16ch; }
+  .destinations { gap: .55rem; }
+}
+@media (max-width: 600px) {
+  .cover { border-radius: 18px; }
+  .coverContent { padding: 1.25rem; gap: 1.65rem; }
+  .release { padding: .4rem 1.25rem; }
+  .destinations { grid-template-columns: 1fr; }
+  .destination { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 1rem; }
+  .destinationIcon { grid-row: span 2; }
+  .destination h3 { margin: 0 0 .15rem; }
+}
+
+@media (max-width: 360px) {
+  .intro h1:lang(zh) { font-size: 2.3rem; }
+}

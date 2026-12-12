@@ -1,21 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { BrandLockup } from "@/components/brand-lockup";
-import { Chrome, Loader2 } from "lucide-react";
+import { AccountLink, EmailField, SignInOptions } from "../account-fields";
+import styles from "../auth.module.css";
+import { Loader2 } from "lucide-react";
 import { AuthLegalNotice } from "@/components/auth-legal-notice";
-import { WalletLoginButtons } from "@/components/wallet-login-buttons";
 import { PasswordInput } from "@/components/password-input";
 import { CaptchaModal } from "@/components/captcha-modal";
 import type { CaptchaResult } from "@/components/puzzle-captcha";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { emailRegister, extractApiError, googleLogin } from "@/lib/api";
-import { withLocale } from "@/i18n/routing";
 import { t } from "@/lib/translations";
 import { Button } from "@/components/ui";
-
-
 
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 
@@ -90,91 +86,61 @@ export default function SignUpPage() {
 
   if (success) {
     return (
-      <div className="space-y-6">
-        <div className="space-y-6 text-center">
-          <h1 className="text-2xl font-semibold">{t(locale, "common.auth.verifyEmailTitle")}</h1>
-          <p className="text-sm text-text-pg-muted">{t(locale, "common.auth.registerSuccess")}</p>
-          <p className="text-xs text-text-pg-dim">{t(locale, "common.auth.checkSpamFolder")}</p>
-          <div className="flex justify-center gap-4 text-sm">
-            <Link href={withLocale(locale, "/verify-email")} className="font-medium text-text-pg underline underline-offset-2">{t(locale, "common.auth.resendVerification")}</Link>
-            <Link href={withLocale(locale, "/login")} className="font-medium text-text-pg underline underline-offset-2">{t(locale, "common.auth.signInLink")}</Link>
-          </div>
+      <section className={styles.card}>
+        <h1>{t(locale, "common.auth.verifyEmailTitle")}</h1>
+        <div className={styles.body} role="status">
+          <p className={styles.notice}>{t(locale, "common.auth.registerSuccess")}</p>
+          <p className={styles.helper}>{t(locale, "common.auth.checkSpamFolder")}</p>
         </div>
-      </div>
+        <footer className={styles.footer}>
+          <AccountLink locale={locale} to="/verify-email">{t(locale, "common.auth.resendVerification")}</AccountLink>
+          <AccountLink locale={locale} to="/login">{t(locale, "common.auth.signInLink")}</AccountLink>
+        </footer>
+      </section>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-6">
-        <div className="text-center">
-          <Link href={withLocale(locale, "/")} className="inline-flex items-center text-text-pg">
-            <BrandLockup />
-          </Link>
-          <h1 className="mt-6 text-2xl font-semibold">{t(locale, "common.auth.registerTitle")}</h1>
-        </div>
-
-        <div className="space-y-4 border border-border-pg bg-bg-panel p-6 rounded-2xl">
-          {error ? <p className="bg-bg-panel-muted px-4 py-2.5 text-sm text-status-negative rounded-lg">{error}</p> : null}
-
-          <form onSubmit={handleEmailRegister} className="space-y-3">
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t(locale, "common.auth.namePlaceholder")}
-              className="w-full border border-border-pg bg-bg-panel-muted px-3 py-2 text-sm text-text-pg placeholder:text-text-pg-dim outline-none focus:border-border-pg-strong rounded-lg"
-            />
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t(locale, "common.auth.emailPlaceholder")}
-              className="w-full border border-border-pg bg-bg-panel-muted px-3 py-2 text-sm text-text-pg placeholder:text-text-pg-dim outline-none focus:border-border-pg-strong rounded-lg"
-              required
-            />
-            <PasswordInput
-              value={password}
-              onChange={setPassword}
-              placeholder={t(locale, "common.auth.passwordPlaceholder")}
-              minLength={8}
-              autoComplete="new-password"
-            />
-            <Button variant="primary"
-              type="submit"
-              disabled={busy || !email || !password}
-              className="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 rounded-lg"
-            >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+    <>
+      <section className={styles.card}>
+        <h1>{t(locale, "common.auth.registerTitle")}</h1>
+        <div className={styles.body}>
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          <form onSubmit={handleEmailRegister} className={styles.form}>
+            <div className={styles.field}>
+              <label htmlFor="account-name">
+                {t(locale, "common.auth.namePlaceholder")} {zh ? "（可选）" : "(optional)"}
+              </label>
+              <input id="account-name" type="text" autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <EmailField locale={locale} value={email} onChange={setEmail} />
+            <div className={styles.field}>
+              <label htmlFor="account-password">{t(locale, "common.auth.passwordPlaceholder")}</label>
+              <PasswordInput
+                id="account-password"
+                value={password}
+                onChange={setPassword}
+                placeholder={t(locale, "common.auth.passwordPlaceholder")}
+                minLength={8}
+                autoComplete="new-password"
+              />
+              <p className={styles.helper}>{t(locale, "common.auth.passwordRequirements")}</p>
+            </div>
+            <Button variant="primary" type="submit" disabled={busy || !email || !password}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {t(locale, "common.auth.emailRegister")}
             </Button>
           </form>
-
-          <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-border-pg" />
-            <span className="text-xs text-text-pg-dim">{t(locale, "common.auth.orContinueWith")}</span>
-            <div className="h-px flex-1 bg-border-pg" />
-          </div>
-
-          <Button variant="secondary" type="button" disabled={busy} onClick={handleGoogleLogin} className="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 rounded-lg">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Chrome className="h-4 w-4" />}
-            {t(locale, "common.auth.googleLogin")}
-          </Button>
-
-          <WalletLoginButtons locale={locale} onError={setError} />
-          <p className="text-center text-xs text-text-pg-dim">{t(locale, "common.auth.walletSignInHint")}</p>
+          <SignInOptions locale={locale} busy={busy} onGoogle={handleGoogleLogin} onError={setError} />
         </div>
-
-        <p className="text-center text-sm text-text-pg-muted">
-          {t(locale, "common.auth.hasAccount")}{" "}
-          <Link href={withLocale(locale, "/login")} className="font-medium text-text-pg underline underline-offset-2">
-            {t(locale, "common.auth.signInLink")}
-          </Link>
-        </p>
-
-        <AuthLegalNotice locale={locale} mode="signup" />
-      </div>
-
+        <footer className={styles.footer}>
+          <p>
+            {t(locale, "common.auth.hasAccount")}{" "}
+            <AccountLink locale={locale} to="/login">{t(locale, "common.auth.signInLink")}</AccountLink>
+          </p>
+          <AuthLegalNotice locale={locale} mode="signup" />
+        </footer>
+      </section>
       <CaptchaModal
         open={captchaOpen}
         busy={busy}
@@ -192,6 +158,6 @@ export default function SignUpPage() {
           drag: t(locale, "common.auth.captchaDrag")
         }}
       />
-    </div>
+    </>
   );
 }

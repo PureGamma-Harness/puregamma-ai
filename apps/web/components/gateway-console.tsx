@@ -1,121 +1,185 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Copy, CreditCard, KeyRound, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
-import { Badge, EmptyState, MetricCard, ResearchCard } from "@/components/puregamma";
+import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, Copy, CreditCard, KeyRound, List, Pause, Play, RefreshCw, Trash2, Wallet } from "lucide-react";
 import { UsagePanel } from "@/components/usage-panel";
 import { changeGatewayKeyStatus, createGatewayKey, createGatewayTopup, rotateGatewayKey, type GatewayDashboard, type GatewayKey, type GatewayRequest, type GatewayUsage } from "@/lib/api";
-import type { Locale } from "@/i18n/routing";
-import { withLocale } from "@/i18n/routing";
+import { withLocale, type Locale } from "@/i18n/routing";
 import { useGatewayBaseUrl } from "@/lib/gateway-base-url";
-import { Button } from "@/components/ui";
+import styles from "./gateway-console.module.css";
 
-type Props = { locale: Locale; dashboard: GatewayDashboard; initialKeys: GatewayKey[]; initialRequests: GatewayRequest[]; initialUsage: GatewayUsage };
+type Props = {
+  locale: Locale;
+  dashboard: GatewayDashboard;
+  initialKeys: GatewayKey[];
+  keyLimit: number;
+  keysUnavailable?: boolean;
+  initialRequests: GatewayRequest[];
+  requestsUnavailable?: boolean;
+  initialUsage: GatewayUsage;
+};
 
 const money = (value: string) => `$${Number(value || 0).toFixed(4)}`;
+const signedMoney = (value: string) => `${Number(value) < 0 ? "−" : "+"}$${Math.abs(Number(value)).toFixed(4)}`;
 
-export function GatewayConsole({ locale, dashboard, initialKeys, initialRequests, initialUsage }: Props) {
+export function GatewayConsole({ locale, dashboard, initialKeys, keyLimit, keysUnavailable, initialRequests, requestsUnavailable, initialUsage }: Props) {
   const gatewayBaseUrl = useGatewayBaseUrl();
   const zh = locale === "zh";
   const [keys, setKeys] = useState(initialKeys);
-  const [oneTimeKey, setOneTimeKey] = useState<string | null>(null);
+  const [oneTimeKey, setOneTimeKey] = useState<{ id: string; value: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [topupAmount, setTopupAmount] = useState(dashboard.wallet.topup_min_usd);
   const [topupBusy, setTopupBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [topupMessage, setTopupMessage] = useState("");
+  const [keyMessage, setKeyMessage] = useState("");
+  const usedKeys = keys.filter((key) => key.status !== "revoked").length;
+  const wallet = dashboard.wallet;
 
-  const copy = async (value: string) => {
-    await navigator.clipboard.writeText(value);
-    setMessage(zh ? "已复制。请立即保存，此密钥不会再次显示。" : "Copied. Save it now; this key will not be shown again.");
+  const copyKey = async () => {
+    if (!oneTimeKey) return;
+    try {
+      await navigator.clipboard.writeText(oneTimeKey.value);
+      setKeyMessage(zh ? "已复制，请保存密钥。" : "Key copied. Save it now.");
+    } catch {
+      setKeyMessage(zh ? "请选中并手动复制密钥。" : "Select and copy the key manually.");
+    }
   };
   const create = async () => {
-    setBusy(true); setMessage("");
+    setBusy(true);
+    setKeyMessage("");
     try {
       const created = await createGatewayKey(zh ? "默认密钥" : "Default key");
       setKeys((current) => [created.api_key, ...current]);
-      setOneTimeKey(created.key);
+      setOneTimeKey({ id: created.api_key.id, value: created.key });
     } catch {
-      setMessage(zh ? "无法创建密钥。每个账户最多可保留 10 个未撤销密钥。" : "Could not create a key. Each account can keep up to 10 non-revoked keys.");
+      setKeyMessage(zh ? `无法创建密钥。每个账户可保留 ${keyLimit} 个未撤销密钥。` : `Could not create the key. Each account can keep up to ${keyLimit} non-revoked keys.`);
     } finally { setBusy(false); }
   };
-  const topup = async () => {
-    setTopupBusy(true); setMessage("");
+  const topup = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setTopupBusy(true);
+    setTopupMessage("");
     try {
       const checkout = await createGatewayTopup(topupAmount, locale);
       window.location.assign(checkout.checkout_url);
     } catch {
-      setMessage(zh ? `无法开始充值。请输入 $${dashboard.wallet.topup_min_usd}–$${dashboard.wallet.topup_max_usd}（最多两位小数）。` : `Could not start the top-up. Enter $${dashboard.wallet.topup_min_usd}–$${dashboard.wallet.topup_max_usd} with at most two decimals.`);
+      setTopupMessage(zh ? `无法开始充值。请输入 $${wallet.topup_min_usd}–$${wallet.topup_max_usd} 范围内的金额，最多两位小数。` : `Could not start the top-up. Enter $${wallet.topup_min_usd}–$${wallet.topup_max_usd} with at most two decimals.`);
     } finally { setTopupBusy(false); }
   };
-  const update = async (key: GatewayKey, action: "active" | "paused" | "revoked" | "rotate") => {
-    setBusy(true); setMessage("");
+  const update = async (key: GatewayKey, action: GatewayKey["status"] | "rotate") => {
+    setBusy(true);
+    setKeyMessage("");
     try {
       if (action === "rotate") {
         const replacement = await rotateGatewayKey(key.id);
         setKeys((current) => [replacement.api_key, ...current.map((item) => item.id === key.id ? { ...item, status: "revoked" as const } : item)]);
-        setOneTimeKey(replacement.key);
+        setOneTimeKey({ id: replacement.api_key.id, value: replacement.key });
       } else {
         await changeGatewayKeyStatus(key.id, action);
         setKeys((current) => current.map((item) => item.id === key.id ? { ...item, status: action } : item));
+        if (action === "revoked" && oneTimeKey?.id === key.id) setOneTimeKey(null);
       }
     } catch {
-      setMessage(zh ? "操作失败，请刷新后重试。" : "The operation failed. Refresh and try again.");
+      setKeyMessage(zh ? "操作失败，请刷新后重试。" : "The operation failed. Refresh and try again.");
     } finally { setBusy(false); }
   };
 
   if (dashboard.unavailable) {
-    return <section role="status" className="rounded-3xl border border-border-pg bg-bg-panel p-7 shadow-panel md:p-10">
-      <span className="section-eyebrow">{zh ? "API 工作台" : "API WORKSPACE"}</span>
-      <h2 className="mt-3 font-display text-2xl font-semibold tracking-[-0.04em]">{zh ? "Gateway 当前不可用" : "Gateway is unavailable here"}</h2>
-      <p className="mt-3 max-w-xl text-sm leading-7 text-text-pg-muted">{zh ? "请确认此环境已启用 Gateway，并使用已登录账户访问。模型目录和接入说明仍可查看。" : "Check that Gateway is enabled for this deployment and that you are signed in. The model directory and integration guide remain available."}</p>
-      <Link href={withLocale(locale, "/api")} className="mt-6 inline-flex min-h-11 items-center rounded-full border border-border-pg px-5 text-sm font-medium text-text-pg transition hover:bg-bg-panel-muted">{zh ? "查看模型目录" : "Explore the model directory"}</Link>
+    return <section className={styles.console} role="status">
+      <div className={styles.card}>
+        <h2>{zh ? "Gateway 当前不可用" : "Gateway is unavailable here"}</h2>
+        <p className={styles.helper}>{zh ? "请确认此环境已启用 Gateway，并使用已登录账户访问。模型目录和接入说明仍可查看。" : "Check that Gateway is enabled for this deployment and that you are signed in. The model directory and integration guide remain available."}</p>
+        <Link href={withLocale(locale, "/api")} className={styles.link}>{zh ? "查看模型目录" : "Explore the model directory"} <ArrowRight size={15} aria-hidden /></Link>
+      </div>
     </section>;
   }
 
-  return <div className="space-y-5">
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-      <MetricCard label={zh ? "API 可用余额" : "API balance"} value={money(dashboard.wallet.available_balance_usd)} detail={zh ? "独立预付 USD，不影响 PureGamma 订阅" : "Separate prepaid USD; does not affect PureGamma subscriptions"} tone="neutral" />
-      <MetricCard label={zh ? "今日消费" : "Today"} value={money(dashboard.spend_usd.today)} detail={zh ? "按确认后的零售价计费" : "At approved retail pricing"} tone="neutral" />
-      <MetricCard label={zh ? "本月消费" : "This month"} value={money(dashboard.spend_usd.month)} detail={`${dashboard.subscription.plan || "—"} plan`} tone="neutral" />
-      <MetricCard label={zh ? "累计消费" : "Lifetime"} value={money(dashboard.spend_usd.lifetime)} detail={`${keys.length} / 10 ${zh ? "个密钥" : "keys"}`} tone="neutral" />
-      <MetricCard label={zh ? "月度限额" : "Monthly limit"} value={Number(dashboard.account.monthly_spend_limit_usd) > 0 ? money(dashboard.account.monthly_spend_limit_usd) : (zh ? "不限额" : "Unlimited")} detail={dashboard.account.status === "active" ? (zh ? "Gateway 已启用" : "Gateway active") : (zh ? "Gateway 已暂停" : "Gateway suspended")} tone="neutral" />
-    </div>
+  return <div className={styles.console}>
+    <nav className={styles.contents} aria-label={zh ? "开发者控制台导航" : "Developer console navigation"}>
+      <a href="#wallet"><Wallet size={16} aria-hidden />{zh ? "预付钱包" : "Prepaid wallet"}</a>
+      <a href="#keys"><KeyRound size={16} aria-hidden />{zh ? "API 密钥" : "API keys"}</a>
+      <a href="#usage"><Activity size={16} aria-hidden />{zh ? "用量与请求" : "Usage & requests"}</a>
+    </nav>
 
-    <ResearchCard>
+    <section id="wallet" tabIndex={-1} aria-labelledby="wallet-heading" className={styles.section}>
+      <div className={styles.wallet}>
+        <div className={styles.balance}>
+          <h2 id="wallet-heading"><Wallet size={18} aria-hidden />{zh ? "API 可用余额" : "API balance"}</h2>
+          <p className={styles.amount}>{money(wallet.available_balance_usd)}</p>
+          <p className={styles.balanceNote}>{zh ? "账户以美元预付 API 费用。会员订阅单独计费。" : "Prepay API calls in USD. Your membership is billed separately."}</p>
+          <p className={styles.accountStatus}><span aria-hidden />{dashboard.account.status === "active" ? (zh ? "Gateway 已启用" : "Gateway active") : (zh ? "Gateway 已暂停" : "Gateway suspended")}</p>
+          {dashboard.subscription.plan && <Link href={withLocale(locale, "/billing")} className={styles.membership}>{zh ? "会员方案" : "Membership"} · {dashboard.subscription.plan} <ArrowRight size={14} aria-hidden /></Link>}
+        </div>
+        <form className={styles.topup} onSubmit={topup}>
+          <h3>{zh ? "充值 API 余额" : "Add API balance"}</h3>
+          <p className={styles.helper}>{zh ? "Stripe 确认付款后，实付美元将按 1:1 计入钱包。" : "Once Stripe confirms payment, each dollar paid adds one dollar to your API wallet."}</p>
+          <label htmlFor="gateway-topup">{zh ? "充值金额（USD）" : "Top-up amount (USD)"}</label>
+          <div className={styles.formRow}>
+            <div className={styles.amountInput}><span aria-hidden>$</span><input id="gateway-topup" value={topupAmount} onChange={(event) => setTopupAmount(event.target.value)} type="number" inputMode="decimal" min={wallet.topup_min_usd} max={wallet.topup_max_usd} step="0.01" required aria-describedby="gateway-topup-range" /></div>
+            <button className={styles.primary} disabled={topupBusy} type="submit"><CreditCard size={16} aria-hidden />{topupBusy ? (zh ? "正在打开…" : "Opening…") : (zh ? "前往 Stripe 付款" : "Pay with Stripe")}</button>
+          </div>
+          <small id="gateway-topup-range">{zh ? "单次范围" : "Per top-up"} ${wallet.topup_min_usd}–${wallet.topup_max_usd}</small>
+          {topupMessage && <p role="status" className={styles.feedback}>{topupMessage}</p>}
+        </form>
+      </div>
+      <dl className={styles.metrics}>
+        <div><dt>{zh ? "今日消费" : "Today’s spend"}</dt><dd>{money(dashboard.spend_usd.today)}</dd></div>
+        <div><dt>{zh ? "本月消费" : "Month to date"}</dt><dd>{money(dashboard.spend_usd.month)}</dd></div>
+        <div><dt>{zh ? "累计消费" : "Lifetime spend"}</dt><dd>{money(dashboard.spend_usd.lifetime)}</dd></div>
+        <div><dt>{zh ? "月度限额" : "Monthly limit"}</dt><dd>{Number(dashboard.account.monthly_spend_limit_usd) > 0 ? money(dashboard.account.monthly_spend_limit_usd) : (zh ? "不限额" : "Unlimited")}</dd></div>
+      </dl>
+      <details className={styles.ledger}>
+        <summary><List size={17} aria-hidden />{zh ? "余额记录" : "Wallet activity"}<span aria-hidden>⌄</span></summary>
+        {dashboard.wallet_ledger.length ? <ul className={styles.rows}>{dashboard.wallet_ledger.map((entry) => {
+          const credit = Boolean(entry.topup_intent_id) || entry.entry_type === "topup" || entry.entry_type === "topup_credit";
+          const usage = Boolean(entry.gateway_request_log_id) || entry.entry_type === "usage" || entry.entry_type === "request_debit";
+          return <li key={entry.id}>
+            <div className={styles.record}>{Number(entry.amount_usd) >= 0 ? <ArrowDownLeft size={17} aria-hidden /> : <ArrowUpRight size={17} aria-hidden />}<div><strong>{credit ? (zh ? "Stripe 充值" : "Stripe top-up") : usage ? (zh ? "API 调用" : "API usage") : entry.entry_type}</strong><small>{new Date(entry.created_at).toLocaleString(locale)}</small></div></div>
+            <div className={styles.numeric}><strong>{signedMoney(entry.amount_usd)}</strong><small>{zh ? "余额" : "Balance"} {money(entry.balance_after_usd)}</small></div>
+          </li>;
+        })}</ul> : <p className={styles.empty}>{zh ? "暂无充值或用量。充值到账和 API 调用会显示在这里。" : "No wallet activity. Confirmed top-ups and API usage will appear here."}</p>}
+      </details>
+    </section>
+
+    <section id="keys" tabIndex={-1} aria-labelledby="keys-heading" className={`${styles.card} ${styles.section}`}>
+      <div className={styles.headingRow}>
+        <div><h2 id="keys-heading">{zh ? "API 密钥" : "API keys"}</h2><p className={styles.helper}>{keysUnavailable ? (zh ? "暂时无法读取密钥列表，请刷新重试。" : "The list of keys is unavailable. Refresh to try again.") : (zh ? `已使用 ${usedKeys} / ${keyLimit} 个密钥名额。` : `${usedKeys} of ${keyLimit} key slots in use.`)}</p></div>
+        <button type="button" className={styles.primary} onClick={create} disabled={busy || keysUnavailable || usedKeys >= keyLimit}><KeyRound size={16} aria-hidden />{zh ? "创建密钥" : "Create key"}</button>
+      </div>
+      <div className={styles.base}><span>Base URL</span><code>{gatewayBaseUrl}</code></div>
+      {oneTimeKey && <div className={styles.secret} role="status">
+        <strong>{zh ? "仅显示一次，请保存此密钥。" : "Shown once. Save this key now."}</strong>
+        <div><code>{oneTimeKey.value}</code><button type="button" className={styles.secondary} onClick={() => void copyKey()}><Copy size={15} aria-hidden />{zh ? "复制" : "Copy"}</button></div>
+      </div>}
+      {keyMessage && <p role="status" className={styles.feedback}>{keyMessage}</p>}
+      {keys.length ? <ul className={styles.keyList}>{keys.map((key) => <li key={key.id} className={styles.keyRow}>
+        <div className={styles.identity}><div><strong>{key.name}</strong><span data-state={key.status} className={styles.badge}>{zh ? ({active: "启用", paused: "暂停", revoked: "已撤销"}[key.status]) : key.status}</span></div><code>{key.prefix}…{key.last_four}</code></div>
+        <div className={styles.keyField}><small>RPM</small><strong>{key.rate_limit_rpm}</strong></div>
+        <div className={styles.keyField}><small>{zh ? "最后调用" : "Last used"}</small><span>{key.last_used_at ? new Date(key.last_used_at).toLocaleString(locale) : "—"}</span></div>
+        {key.status !== "revoked" && <div className={styles.keyActions} role="group" aria-label={key.name}>
+          {key.status === "active" ? <button type="button" title={zh ? "暂停" : "Pause"} aria-label={zh ? "暂停" : "Pause"} disabled={busy} onClick={() => void update(key, "paused")}><Pause size={16} aria-hidden /></button> : <button type="button" title={zh ? "恢复" : "Resume"} aria-label={zh ? "恢复" : "Resume"} disabled={busy} onClick={() => void update(key, "active")}><Play size={16} aria-hidden /></button>}
+          <button type="button" title={zh ? "轮换" : "Rotate"} aria-label={zh ? "轮换" : "Rotate"} disabled={busy} onClick={() => void update(key, "rotate")}><RefreshCw size={16} aria-hidden /></button>
+          <button type="button" title={zh ? "撤销" : "Revoke"} aria-label={zh ? "撤销" : "Revoke"} disabled={busy} onClick={() => void update(key, "revoked")}><Trash2 size={16} aria-hidden /></button>
+        </div>}
+      </li>)}</ul> : !keysUnavailable && <p className={styles.empty}>{zh ? "尚未创建 API 密钥。创建后即可使用 OpenAI SDK。" : "No API keys yet. Create a key to use the OpenAI SDK."}</p>}
+    </section>
+
+    <section id="usage" tabIndex={-1} aria-label={zh ? "用量与请求" : "Usage and requests"} className={styles.section}>
       <UsagePanel locale={locale} initialUsage={initialUsage} />
-    </ResearchCard>
-
-    <ResearchCard>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="text-eyebrow uppercase text-text-pg-muted">Gateway prepaid wallet</div>
-          <h2 className="mt-1 font-semibold">{zh ? "充值 API 余额" : "Add API balance"}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-text-pg-muted">{zh ? "输入任意美元金额，Stripe 付款确认的金额将 1:1 计入中转站余额。PureGamma 订阅、套餐和 Credits 不会被修改。" : "Enter any USD amount. The amount confirmed by Stripe is credited 1:1 to this Gateway wallet; PureGamma subscriptions, plans, and Credits are untouched."}</p>
-        </div>
-        <div className="flex min-w-[250px] flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="text-sm"><span className="mb-1 block text-xs text-text-pg-muted">USD · {zh ? `范围 $${dashboard.wallet.topup_min_usd}–$${dashboard.wallet.topup_max_usd}` : `$${dashboard.wallet.topup_min_usd}–$${dashboard.wallet.topup_max_usd}`}</span><input value={topupAmount} onChange={(event) => setTopupAmount(event.target.value)} inputMode="decimal" type="number" min={dashboard.wallet.topup_min_usd} max={dashboard.wallet.topup_max_usd} step="0.01" className="w-full border border-border-pg bg-bg-panel-muted px-3 py-2 text-sm rounded-lg" aria-label="Gateway top-up amount in USD" /></label>
-          <Button variant="primary" type="button" disabled={topupBusy || dashboard.unavailable} onClick={() => void topup()} className="inline-flex h-10 items-center justify-center gap-2 px-3 text-sm font-semibold hover:opacity-80 disabled:opacity-50"><CreditCard className="h-4 w-4" />{zh ? "前往 Stripe 付款" : "Pay with Stripe"}</Button>
-        </div>
+      <div className={styles.history}>
+        <section className={styles.card}><h2>{zh ? "模型使用" : "Model usage"}</h2>
+          {dashboard.models.length ? <ul className={styles.rows}>{dashboard.models.map((model) => <li key={model.model}>
+            <div><strong>{model.model}</strong><small>{model.requests} {zh ? "次请求" : "requests"} · {(model.input_tokens + model.output_tokens).toLocaleString(locale)} tokens</small></div><strong className={styles.numeric}>{money(model.cost_usd)}</strong>
+          </li>)}</ul> : <p className={styles.empty}>{zh ? "暂无模型用量。完成调用后会在这里汇总。" : "No model usage. Completed calls will appear here."}</p>}
+        </section>
+        <section className={styles.card}><h2>{zh ? "最近请求" : "Recent requests"}</h2>
+          {initialRequests.length ? <ul className={styles.rows}>{initialRequests.map((item) => <li key={item.id}>
+            <div><strong>{item.model}</strong><small>{item.input_tokens} in / {item.output_tokens} out · {item.latency_ms} ms</small></div>
+            <div className={styles.numeric}><span className={styles.badge} data-state={item.http_status >= 200 && item.http_status < 300 ? "active" : "failed"}>{item.http_status}</span><small>{money(item.cost_usd)}</small></div>
+          </li>)}</ul> : <p className={styles.empty}>{requestsUnavailable ? (zh ? "暂时无法读取请求记录，请刷新重试。" : "Request history is unavailable. Refresh to try again.") : (zh ? "暂无调用记录。请求历史不会保存提示词内容。" : "No requests yet. Request history does not store the contents of your prompts.")}</p>}
+        </section>
       </div>
-      <p className="mt-3 text-xs text-text-pg-muted">{zh ? "余额仅由已验证的 Stripe Webhook 入账；支付成功页面不会直接改变余额。" : "Only a verified Stripe webhook credits the balance; the payment success page never does."}</p>
-    </ResearchCard>
-
-    <ResearchCard>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><div className="text-eyebrow uppercase text-text-pg-muted">OpenAI compatible</div><h2 className="mt-1 font-semibold">{zh ? "API 密钥" : "API keys"}</h2><p className="mt-1 break-all text-sm text-text-pg-muted">Base URL: {gatewayBaseUrl}</p></div>
-        <Button variant="primary" type="button" onClick={create} disabled={busy || keys.filter((key) => key.status !== "revoked").length >= 10} className="inline-flex min-h-10 items-center gap-2 px-3 py-2 text-sm font-semibold hover:opacity-80 disabled:opacity-50"><KeyRound className="h-4 w-4" />{zh ? "创建密钥" : "Create key"}</Button>
-      </div>
-      {oneTimeKey ? <div className="mt-4 border-l-[3px] border-text-pg bg-bg-panel-muted p-3"><div className="text-xs font-semibold uppercase tracking-wider text-text-pg">{zh ? "仅显示一次" : "Shown once"}</div><div className="mt-2 flex flex-wrap items-center gap-2"><code className="max-w-full overflow-x-auto px-2 py-1 text-xs bg-bg-panel-muted">{oneTimeKey}</code><Button variant="secondary" size="sm" type="button" onClick={() => void copy(oneTimeKey)} className="inline-flex min-h-9 items-center gap-1 px-2 py-1 text-xs"><Copy className="h-3 w-3" />{zh ? "复制" : "Copy"}</Button></div></div> : null}
-      {message ? <p role="status" className="mt-3 text-sm text-text-pg-muted">{message}</p> : null}
-      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[680px] text-sm"><thead className="text-left text-xs uppercase tracking-[0.1em] text-text-pg-muted"><tr><th className="pb-2">{zh ? "名称" : "Name"}</th><th>{zh ? "前缀" : "Prefix"}</th><th>{zh ? "状态" : "Status"}</th><th>RPM</th><th>{zh ? "最后调用" : "Last used"}</th><th /></tr></thead><tbody>{keys.map((key) => <tr key={key.id} className="border-t border-border-pg"><td className="py-3 font-medium">{key.name}</td><td className="font-mono text-xs">{key.prefix}…{key.last_four}</td><td><Badge tone={key.status === "active" ? "emerald" : key.status === "paused" ? "amber" : "neutral"}>{key.status}</Badge></td><td>{key.rate_limit_rpm}</td><td className="text-xs text-text-pg-muted">{key.last_used_at ? new Date(key.last_used_at).toLocaleString(locale) : "—"}</td><td><div className="flex justify-end gap-1">{key.status === "active" ? <Button variant="secondary" aria-label="Pause" type="button" disabled={busy} onClick={() => void update(key, "paused")} className="p-2 rounded-lg"><Pause className="h-3 w-3" /></Button> : key.status === "paused" ? <Button variant="secondary" aria-label="Resume" type="button" disabled={busy} onClick={() => void update(key, "active")} className="p-2 rounded-lg"><Play className="h-3 w-3" /></Button> : null}{key.status !== "revoked" ? <><Button variant="secondary" aria-label="Rotate" type="button" disabled={busy} onClick={() => void update(key, "rotate")} className="p-2 rounded-lg"><RefreshCw className="h-3 w-3" /></Button><Button variant="danger" aria-label="Revoke" type="button" disabled={busy} onClick={() => void update(key, "revoked")} className="p-2 rounded-lg"><Trash2 className="h-3 w-3" /></Button></> : null}</div></td></tr>)}</tbody></table></div>
-      {!keys.length ? <div className="mt-4"><EmptyState title={zh ? "尚未创建 API 密钥" : "No API keys yet"} description={zh ? "创建密钥后即可使用 OpenAI SDK。" : "Create a key to use the OpenAI SDK."} /></div> : null}
-    </ResearchCard>
-
-    <div className="grid gap-4 xl:grid-cols-3">
-      <ResearchCard><h2 className="font-semibold">{zh ? "模型使用" : "Model usage"}</h2>{dashboard.models.length ? <div className="mt-3 space-y-2">{dashboard.models.map((model) => <div key={model.model} className="flex items-center justify-between border-t border-border-pg py-2 text-sm"><div><div className="font-medium">{model.model}</div><div className="text-xs text-text-pg-muted">{model.requests} {zh ? "次请求" : "requests"} · {model.input_tokens + model.output_tokens} tokens</div></div><span>{money(model.cost_usd)}</span></div>)}</div> : <div className="mt-3"><EmptyState title={zh ? "暂无模型用量" : "No model usage"} description={zh ? "完成调用后会在这里汇总。" : "Completed calls will appear here."} /></div>}</ResearchCard>
-      <ResearchCard><h2 className="font-semibold">{zh ? "最近请求" : "Recent requests"}</h2>{initialRequests.length ? <div className="mt-3 space-y-2">{initialRequests.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-t border-border-pg py-2 text-sm"><div className="min-w-0"><div className="truncate font-medium">{item.model}</div><div className="text-xs text-text-pg-muted">{item.input_tokens} in / {item.output_tokens} out · {item.latency_ms}ms</div></div><div className="text-right"><Badge tone={item.status === "success" ? "emerald" : "red"}>{item.http_status}</Badge><div className="mt-1 text-xs">{money(item.cost_usd)}</div></div></div>)}</div> : <div className="mt-3"><EmptyState title={zh ? "暂无调用记录" : "No requests yet"} description={zh ? "请求历史不保存提示词内容。" : "Request history never stores prompt contents."} /></div>}</ResearchCard>
-      <ResearchCard><h2 className="font-semibold">{zh ? "余额记录" : "Wallet activity"}</h2>{dashboard.wallet_ledger.length ? <div className="mt-3 space-y-2">{dashboard.wallet_ledger.map((entry) => <div key={entry.id} className="flex items-center justify-between gap-3 border-t border-border-pg py-2 text-sm"><div><div className="font-medium">{entry.entry_type === "topup" ? (zh ? "Stripe 充值" : "Stripe top-up") : (zh ? "API 调用" : "API usage")}</div><div className="text-xs text-text-pg-muted">{new Date(entry.created_at).toLocaleString(locale)}</div></div><div className="text-right"><div className={Number(entry.amount_usd) >= 0 ? "text-status-positive" : "text-text-pg"}>{Number(entry.amount_usd) >= 0 ? "+" : ""}{money(entry.amount_usd)}</div><div className="text-xs text-text-pg-muted">{zh ? "余额" : "Balance"} {money(entry.balance_after_usd)}</div></div></div>)}</div> : <div className="mt-3"><EmptyState title={zh ? "暂无充值或用量" : "No wallet activity"} description={zh ? "充值到账和 API 调用会显示在这里。" : "Confirmed top-ups and API usage will appear here."} /></div>}</ResearchCard>
-    </div>
+    </section>
   </div>;
 }
