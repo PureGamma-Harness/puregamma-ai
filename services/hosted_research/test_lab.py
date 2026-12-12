@@ -126,3 +126,29 @@ class TestLab(unittest.TestCase):
         with patch.object(httpx,"get",return_value=httpx.Response(200,request=httpx.Request("GET","https://example.org"),
               text="### 2026-12-03\n\n- Public update")):
             self.assertEqual(evidence.gather("spot")["items"][0]["release"],"2026-12-03")
+
+
+class TestSetup(unittest.TestCase):
+    def test_local_setup_no_network(self):
+        import enable
+        import io
+        import contextlib
+        import sys
+        with tempfile.TemporaryDirectory() as tmp, patch.object(enable, "Path", return_value=Path(tmp)/"config"), \
+                patch.object(os, "geteuid", return_value=0), patch.object(sys.stdin,"isatty",return_value=True), \
+                patch.object(sys.stderr,"isatty",return_value=True), patch("builtins.input",return_value="ENABLE"), \
+                patch.object(enable.getpass,"getpass",return_value="only-a-synthetic-test-input"), \
+                patch.object(provider,"request", side_effect=[{"id":"env_demo"},{"build_status":"ready"},
+                    {"id":"agent_demo"}]) as request, patch.object(enable.subprocess,"run") as command, \
+                patch.object(time,"sleep"), patch.object(enable.urllib.request, "urlopen",
+                    return_value=io.BytesIO(b'{"hosted":true}')), patch.dict(os.environ,{}), \
+                contextlib.redirect_stdout(io.StringIO()) as result:
+            enable.main()
+            conf = Path(tmp)/"config"
+            self.assertEqual(conf.stat().st_mode & 0o777,0o600)
+            self.assertIn("PG_KHA_ENABLED=1",conf.read_text())
+            self.assertNotIn("only-a-synthetic",result.getvalue())
+            self.assertEqual(request.call_count,3)
+            command.assert_called_once_with(["systemctl","restart","pg-hosted-research.service"],check=True)
+            with self.assertRaises(SystemExit):
+                enable.main()

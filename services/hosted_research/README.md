@@ -43,3 +43,16 @@ retained for cleanup. Check for open sessions on the vendor console before
 revoking access. Archive is not deletion. Apply a retention policy separately.
 Costs are borne by the project. There is no per-user billing, automatic USD
 cap or link to prepaid balances. No automatic notification or order placement.
+
+### Japan interactive setup
+
+Instead of manual provisioning, on a fresh installation run this command in
+an administrator terminal on the host with a dedicated project key ready.
+
+    sudo /opt/pg-hosted-research/venv-v1/bin/python -B /opt/pg-hosted-research/current/enable.py
+
+The command prompts for confirmation and a hidden key, creates project resources,
+waits for the environment, writes a new root-only config and restarts only this
+pilot. It refuses to overwrite existing configuration. Check the printed IDs
+before retrying an interrupted setup. Readiness does not imply paid inference
+was tested. Do not put the key on the command line.
