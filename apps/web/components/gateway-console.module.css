@@ -69,10 +69,11 @@
 .metrics dt, .keyField small { color: var(--gw-muted); font-size: .75rem; }
 .metrics dd { font-size: clamp(.98rem,1.4vw,1.3rem); margin: .35rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ledger { padding-inline: clamp(1rem,2vw,1.5rem); }
-.ledger summary { display: flex; align-items: center; gap: .5rem; min-height: 50px; list-style: none; cursor: pointer; font-size: .86rem; font-weight: 600; }
+.ledger summary { display: block; list-style: none; cursor: pointer; }
+.ledger summary h3 { display: flex; align-items: center; gap: .5rem; min-height: 50px; margin: 0; font-size: .86rem; font-weight: 600; }
 .ledger summary::-webkit-details-marker { display:none; }
-.ledger summary > span { margin-left: auto; color: var(--gw-accent); font-size: 1.1rem; }
-.ledger[open] summary > span { transform: rotate(180deg); }
+.ledger summary h3 > span { margin-left: auto; color: var(--gw-accent); font-size: 1.1rem; }
+.ledger[open] summary h3 > span { transform: rotate(180deg); }
 .headingRow { align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1rem; }
 .headingRow .helper { margin-bottom: .25rem; }
 .base { display: flex; align-items: baseline; gap: .35rem .9rem; flex-wrap: wrap; margin: 1rem 0; padding: .7rem 1rem; background: var(--gw-tint); border: 1px solid var(--gw-line); border-radius: .6rem; }

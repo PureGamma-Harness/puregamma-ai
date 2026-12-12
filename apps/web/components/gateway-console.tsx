@@ -130,7 +130,9 @@ export function GatewayConsole({ locale, dashboard, initialKeys, keyLimit, keysU
         <div><dt>{zh ? "月度限额" : "Monthly limit"}</dt><dd>{Number(dashboard.account.monthly_spend_limit_usd) > 0 ? money(dashboard.account.monthly_spend_limit_usd) : (zh ? "不限额" : "Unlimited")}</dd></div>
       </dl>
       <details className={styles.ledger}>
-        <summary><List size={17} aria-hidden />{zh ? "余额记录" : "Wallet activity"}<span aria-hidden>⌄</span></summary>
+        <summary>
+          <h3><List size={17} aria-hidden />{zh ? "余额记录" : "Wallet activity"}<span aria-hidden>⌄</span></h3>
+        </summary>
         {dashboard.wallet_ledger.length ? <ul className={styles.rows}>{dashboard.wallet_ledger.map((entry) => {
           const credit = Boolean(entry.topup_intent_id) || entry.entry_type === "topup" || entry.entry_type === "topup_credit";
           const usage = Boolean(entry.gateway_request_log_id) || entry.entry_type === "usage" || entry.entry_type === "request_debit";
@@ -175,7 +177,7 @@ export function GatewayConsole({ locale, dashboard, initialKeys, keyLimit, keysU
         </section>
         <section className={styles.card}><h2>{zh ? "最近请求" : "Recent requests"}</h2>
           {initialRequests.length ? <ul className={styles.rows}>{initialRequests.map((item) => <li key={item.id}>
-            <div><strong>{item.model}</strong><small>{item.input_tokens} in / {item.output_tokens} out · {item.latency_ms} ms</small></div>
+            <div><strong>{item.model}</strong><small>{item.input_tokens} in / {item.output_tokens} out · {item.latency_ms}ms</small></div>
             <div className={styles.numeric}><span className={styles.badge} data-state={item.http_status >= 200 && item.http_status < 300 ? "active" : "failed"}>{item.http_status}</span><small>{money(item.cost_usd)}</small></div>
           </li>)}</ul> : <p className={styles.empty}>{requestsUnavailable ? (zh ? "暂时无法读取请求记录，请刷新重试。" : "Request history is unavailable. Refresh to try again.") : (zh ? "暂无调用记录。请求历史不会保存提示词内容。" : "No requests yet. Request history does not store the contents of your prompts.")}</p>}
         </section>
