@@ -1,4 +1,7 @@
 # PureGamma AI
+
+**Frontend on [main](https://github.com/PureGamma-Harness/puregamma-ai/tree/main)** · [Web app](https://github.com/PureGamma-Harness/puregamma-ai/tree/main/apps/web) · [OmniRoute](https://github.com/PureGamma-Harness/puregamma-ai/tree/main/apps/omniroute) · [Japan frontend guide](https://github.com/PureGamma-Harness/puregamma-ai/blob/main/docs/frontend/JAPAN_FRONTEND_BRIEF.md)
+
 PureGamma AI is an AI-native investment research and decision-support platform for crypto and equity-aware portfolios. It combines market intelligence, portfolio NAV context, agent-based research, DeepSeek Harness deep research, a user-owned memory service, options surface analysis, strategy playbooks, simulated backtests, a trading-mandate foundation (PAPER/SHADOW live today), a gated **LIVE trading control plane** (spot-only, feature-flagged, default disabled), server-computed NAV, billing entitlements, an OpenAI-compatible API gateway, iOS/Android apps, and notification delivery into one research console.
 The versioned declarative Skills Library is documented in
 [`docs/SKILLS_LIBRARY.md`](docs/SKILLS_LIBRARY.md).
