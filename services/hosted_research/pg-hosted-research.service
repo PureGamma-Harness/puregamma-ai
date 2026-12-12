@@ -1,0 +1,28 @@
+[Unit]
+Description=PureGamma public research and optional Kimi pilot
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=pg-hosted-research
+StateDirectoryMode=0700
+WorkingDirectory=/opt/pg-hosted-research/current
+EnvironmentFile=/opt/pg-hosted-research/current/revision.env
+EnvironmentFile=-/etc/puregamma/hosted-research.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/pg-hosted-research/venv-v1/bin/python -m uvicorn app:app --host 127.0.0.1 --port 18316 --workers 1 --no-access-log --limit-concurrency 48
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+MemoryMax=256M
+TasksMax=72
+
+[Install]
+WantedBy=multi-user.target
