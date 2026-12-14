@@ -80,7 +80,7 @@ class OfficialOpenAICompatibleProvider(GatewayProvider):
             raise GatewayProviderError("GATEWAY_PROVIDER_NETWORK_ERROR", f"{self.provider_name} network error", status_code=502) from exc
         if response.is_error:
             raise self._error(response)
-        payload = response.json()
+        payload = self._chat_payload(response)
         choices = payload.get("choices") or []
         choice = choices[0] if choices else {}
         message = choice.get("message") or {}
@@ -92,6 +92,9 @@ class OfficialOpenAICompatibleProvider(GatewayProvider):
             function_call=dict(message["function_call"]) if isinstance(message.get("function_call"), dict) else None,
             raw=payload,
         )
+
+    def _chat_payload(self, response: httpx.Response) -> dict[str, Any]:
+        return response.json()
 
     def _stream_payload(self, data: str) -> dict[str, Any] | None:
         try:

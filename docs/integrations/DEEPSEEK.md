@@ -34,6 +34,14 @@ The API Gateway forwards tool fragments in arrival order. Collect each function'
 
 Custom hosts using the DeepSeek plugin must return one streaming choice, a finish reason and the SSE `[DONE]` marker. A separate usage trailer is allowed. The first fragment at each zero-based call index must supply a unique ID, type `function` and a name. Subsequent fragments can omit these fields or repeat the same values. Only a complete JSON object is accepted for each function at `finish_reason=tool_calls`. Send `{}` for no arguments. The plugin holds up to 128 calls with names and IDs of at most 256 characters each, 256 KiB of UTF-8 arguments per call and 1 MiB across the response. These are local validation limits. A `length` or `content_filter` result may contain partial arguments and must never trigger tool execution.
 
+### Completion checks
+
+Non-streaming gateway calls use the same function validation and byte limits. Send one assistant choice with an explicit finish reason. The array order supplies each call's position, so no stream index is required. Malformed replies return `DEEPSEEK_INCOMPLETE_COMPLETION`. On `length` or `content_filter`, the gateway retains the text, usage and finish reason and withholds partial calls. Use `tool_calls` for functions. The legacy `function_call` field is unsupported by this plugin.
+
+The platform's direct SDK path expects one visible text answer and `finish_reason=stop` for both reports and chat. Reasoning-only frames may precede the answer and a usage trailer may follow it. EOF before a stop or a truncated response records a failed call without replaying the request. Transport errors before the first visible token still use the existing retry policy. The agent emits `run.failed` and marks the draft as failed. On reconnect, the durable run transcript ends in `run.failed`. Partial `message.delta` events stay out of the replay.
+
+Replay the local cases with `python -m pytest tests/gateway/test_deepseek_1214_completion.py tests/gateway/test_deepseek_1214_streaming.py tests/unit/test_deepseek_1214_agent_run.py`. They use synthetic SDK and HTTP responses.
+
 ## Runtime Behavior
 - `packages/agents/llm/provider_factory.py` selects `mock`, `openai`, or `deepseek`.
 - Missing `DEEPSEEK_API_KEY` automatically falls back to `MockLLMProvider`.

@@ -37,6 +37,7 @@ class _Recorder:
                         choices=[SimpleNamespace(delta=SimpleNamespace(content=piece))],
                     )
                 )
+            chunks.append(SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop", delta=SimpleNamespace())]))
             chunks.append(
                 SimpleNamespace(
                     usage=SimpleNamespace(
@@ -50,7 +51,7 @@ class _Recorder:
             return iter(chunks)
         details = SimpleNamespace(reasoning_tokens=self._reasoning_tokens)
         return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=self._content))],
+            choices=[SimpleNamespace(message=SimpleNamespace(content=self._content), finish_reason="stop")],
             usage=SimpleNamespace(
                 prompt_tokens=11,
                 completion_tokens=1 + self._reasoning_tokens,
