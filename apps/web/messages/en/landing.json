@@ -113,7 +113,7 @@
     }
   ],
   "footerSlides": [
-    "DeepSeek V4.1 Flash is now available: it is the default model for our chat, agent, report and research workloads.",
-    "The Agent default route and the OpenAI-compatible API Gateway both serve DeepSeek V4.1 Flash (request id deepseek-flash)."
+    "DeepSeek V4.1 Flash 1214 is now available: it is the default model for our chat, agent, report and research workloads.",
+    "The Agent default route and the OpenAI-compatible API Gateway both serve DeepSeek V4.1 Flash 1214 (request id deepseek-flash)."
   ]
 }

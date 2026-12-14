@@ -10,7 +10,7 @@
   "preview": {
     "eyebrow": "Model preview",
     "title": "DeepSeek V4.1 Flash is connected",
-    "lead": "Used for chat, reports and research across PureGamma AI.",
+    "lead": "The official 1214 release serves chat, reports and research via deepseek-flash.",
     "availability": "Availability",
     "availabilityDetailLive": "Published in the model catalog with an approved price. Runtime health is monitored separately by the Gateway.",
     "availabilityDetailPending": "The public catalog does not report this model as available. Nothing here is billable yet.",

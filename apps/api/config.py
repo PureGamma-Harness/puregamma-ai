@@ -20,9 +20,9 @@ def _csv(value: str) -> list[str]:
 # ---------------------------------------------------------------------------
 # DeepSeek model identity
 # ---------------------------------------------------------------------------
-# DeepSeek V4.1 Flash shipped on 2026-09-10. The official API model name is
+# DeepSeek V4.1 Flash updated to 1214 on 2026-12-14. The official API model name is
 # ``deepseek-flash``; the display name is "DeepSeek V4.1 Flash".
-# https://api-docs.deepseek.com/news/news260910
+# https://api-docs.deepseek.com/updates/
 #
 # ``DEEPSEEK_DISPLAY_NAME`` is what users see. ``DEEPSEEK_MODEL`` is what we
 # send upstream. They are deliberately separate: never build a model id from
@@ -42,11 +42,7 @@ DEEPSEEK_LEGACY_MODEL_ALIASES: dict[str, str] = {
     "deepseek-v4-flash-vision-exp": DEEPSEEK_MODEL_FLASH,
 }
 
-# ``deepseek-v4-pro`` is a *different* model until 2026-09-14 12:00 Beijing
-# time, and afterwards DeepSeek routes it to V4.1 Flash at Flash prices. It is
-# intentionally NOT in the alias map: silently rewriting it would misreport
-# which model served a request before that cut-over. The gateway catalog keeps
-# it as its own upstream id.
+# DeepSeek continues to serve Pro separately. Never rewrite it to Flash.
 DEEPSEEK_UNCHANGED_MODELS: frozenset[str] = frozenset({"deepseek-v4-pro"})
 
 

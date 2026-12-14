@@ -45,7 +45,7 @@ providers:
     display_name: DeepSeek
     health_path: models
     models:
-      # DeepSeek V4.1 Flash (released 2026-09-10). Official API model name is
+      # DeepSeek V4.1 Flash (1214, 2026-12-14). Official API model name is
       # `deepseek-flash`; the previous `deepseek-v4-flash` name still resolves
       # to this same model. Pricing below is the OFF-PEAK official tariff
       # converted at the operator-approved 6.6 CNY/USD rate. DeepSeek also
@@ -67,6 +67,7 @@ providers:
           max_context_tokens: 1048576
           max_output_tokens: 393216
         metadata:
+          alias_target: DeepSeek-V4.1-Flash-1214
           reasoning_priced_as: output
           pricing_period: off_peak
           official_currency: CNY
@@ -107,6 +108,7 @@ providers:
           max_context_tokens: 1048576
           max_output_tokens: 393216
         metadata:
+          alias_target: DeepSeek-V4.1-Flash-1214
           reasoning_priced_as: output
           pricing_period: off_peak
           official_currency: CNY
@@ -126,10 +128,7 @@ providers:
             unit: per_million_tokens
             description: cache-hit input (off-peak)
         source_reference: https://api-docs.deepseek.com/quick_start/pricing/
-      # DeepSeek V4 Pro. Announced for orderly retirement: from 2026-09-14
-      # 12:00 Beijing time requests to this id are routed to V4.1 Flash and
-      # billed at V4.1 Flash prices. It stays a distinct catalog entry until
-      # that cut-over so historical attribution remains correct.
+      # V4 Pro continues as a separate API model with its own tariff.
       - public_id: deepseek-v4-pro
         provider_model_id: deepseek-v4-pro
         display_name: DeepSeek V4 Pro
@@ -146,8 +145,6 @@ providers:
           reasoning_priced_as: output
           pricing_period: off_peak
           official_currency: CNY
-          retirement_scheduled: "2026-09-14T12:00+08:00"
-          retirement_note: requests route to DeepSeek V4.1 Flash after the scheduled cut-over
         official_prices:
           input:
             usd: "0.68181818"

@@ -113,7 +113,7 @@
     }
   ],
   "footerSlides": [
-    "现已支持 DeepSeek V4.1 Flash：作为对话、Agent、报告与研究任务的默认模型。",
-    "Agent 默认路由与 OpenAI 兼容 API 中转站均已提供 DeepSeek V4.1 Flash（调用 ID：deepseek-flash）。"
+    "现已支持 DeepSeek V4.1 Flash 1214：作为对话、Agent、报告与研究任务的默认模型。",
+    "Agent 默认路由与 OpenAI 兼容 API 中转站均已提供 DeepSeek V4.1 Flash 1214（调用 ID：deepseek-flash）。"
   ]
 }
