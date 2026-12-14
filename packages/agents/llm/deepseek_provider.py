@@ -81,6 +81,7 @@ class DeepSeekProvider(LLMProvider):
         db: Session | None = None,
         response_format: str | None = None,
     ) -> LLMResponse:
+        started = time.perf_counter()
         prompt = "\n".join(message.content for message in messages)
         last_error: Exception | None = None
         for attempt in range(3):
@@ -101,20 +102,35 @@ class DeepSeekProvider(LLMProvider):
                 )
                 content = response.choices[0].message.content or ""
                 usage = getattr(response, "usage", None)
-                prompt_tokens = int(getattr(usage, "prompt_tokens", 0) or max(1, len(prompt.split())))
-                completion_tokens = int(getattr(usage, "completion_tokens", 0) or max(1, len(content.split())))
+                reported_prompt = getattr(usage, "prompt_tokens", None)
+                reported_completion = getattr(usage, "completion_tokens", None)
+                prompt_tokens = int(reported_prompt) if reported_prompt is not None else max(1, len(prompt.split()))
+                completion_tokens = int(reported_completion) if reported_completion is not None else max(1, len(content.split()))
                 reasoning_tokens = self._reasoning_tokens(usage) if usage is not None else 0
-                log_llm_call(db, user_id=user_id, provider=self.provider_name, model=self.model, task_type=task_type, locale=locale, prompt=prompt, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, status="success")
+                log_llm_call(
+                    db, user_id=user_id, provider=self.provider_name, model=self.model,
+                    task_type=task_type, locale=locale, prompt=prompt,
+                    prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                    latency_ms=round((time.perf_counter() - started) * 1000),
+                    status="success",
+                )
                 return LLMResponse(content=content, provider=self.provider_name, model=self.model, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, total_tokens=prompt_tokens + completion_tokens, reasoning_tokens=reasoning_tokens)
             except Exception as exc:
                 last_error = exc
                 self.last_error = redact_text(str(exc))
                 if attempt < 2:
                     time.sleep(0.2 * (2 ** attempt))
-        log_llm_call(db, user_id=user_id, provider=self.provider_name, model=self.model, task_type=task_type, locale=locale, prompt=prompt, prompt_tokens=max(1, len(prompt.split())), completion_tokens=0, status="failed", error_message=self.last_error)
+        log_llm_call(
+            db, user_id=user_id, provider=self.provider_name, model=self.model,
+            task_type=task_type, locale=locale, prompt=prompt,
+            prompt_tokens=max(1, len(prompt.split())), completion_tokens=0,
+            latency_ms=round((time.perf_counter() - started) * 1000),
+            status="failed", error_message=self.last_error,
+        )
         raise RuntimeError(self.last_error or str(last_error))
 
     def stream_chat(self, messages: list[ChatMessage], *, task_type: str, locale: str = "en", user_id: str | None = None, db: Session | None = None) -> Iterator[LLMStreamChunk]:
+        started = time.perf_counter()
         prompt = "\n".join(message.content for message in messages)
         prompt_tokens = max(1, len(prompt.split()))
         completion_tokens = 0
@@ -124,8 +140,12 @@ class DeepSeekProvider(LLMProvider):
             if yielded:
                 break
             try:
+                # A failed attempt before first output must not contribute to the next one.
+                prompt_tokens = max(1, len(prompt.split()))
+                completion_tokens = 0
+                measured_completion = False
                 client = self._client(timeout=self.settings.agent_request_timeout_ms / 1000)
-                kwargs: dict = {"stream": True}
+                kwargs: dict = {"stream": True, "stream_options": {"include_usage": True}}
                 if not self.settings.deepseek_thinking_enabled:
                     # A reasoning budget would be spent before any visible
                     # token, so this path keeps the explicit answer cap.
@@ -136,21 +156,40 @@ class DeepSeekProvider(LLMProvider):
                 for chunk in stream:
                     usage = getattr(chunk, "usage", None)
                     if usage:
-                        prompt_tokens = int(getattr(usage, "prompt_tokens", 0) or prompt_tokens)
-                        completion_tokens = int(getattr(usage, "completion_tokens", 0) or completion_tokens)
+                        reported_prompt = getattr(usage, "prompt_tokens", None)
+                        reported_completion = getattr(usage, "completion_tokens", None)
+                        if reported_prompt is not None:
+                            prompt_tokens = int(reported_prompt)
+                        if reported_completion is not None:
+                            # Provider totals already include reasoning and any final delta.
+                            completion_tokens = int(reported_completion)
+                            measured_completion = True
                     choices = getattr(chunk, "choices", []) or []
                     delta = getattr(choices[0].delta, "content", None) if choices else None
                     if delta:
                         yielded = True
-                        completion_tokens += max(1, len(delta.split()))
+                        if not measured_completion:
+                            completion_tokens += max(1, len(delta.split()))
                         yield LLMStreamChunk(delta=delta, provider=self.provider_name, model=self.model)
-                log_llm_call(db, user_id=user_id, provider=self.provider_name, model=self.model, task_type=task_type, locale=locale, prompt=prompt, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, status="success")
+                log_llm_call(
+                    db, user_id=user_id, provider=self.provider_name, model=self.model,
+                    task_type=task_type, locale=locale, prompt=prompt,
+                    prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                    latency_ms=round((time.perf_counter() - started) * 1000),
+                    status="success",
+                )
                 yield LLMStreamChunk(done=True, provider=self.provider_name, model=self.model, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
                 return
             except Exception as exc:
                 last_error = exc
                 self.last_error = redact_text(str(exc))
-                if attempt < 2:
+                if attempt < 2 and not yielded:
                     time.sleep(0.2 * (2 ** attempt))
-        log_llm_call(db, user_id=user_id, provider=self.provider_name, model=self.model, task_type=task_type, locale=locale, prompt=prompt, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, status="failed", error_message=self.last_error)
+        log_llm_call(
+            db, user_id=user_id, provider=self.provider_name, model=self.model,
+            task_type=task_type, locale=locale, prompt=prompt,
+            prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+            latency_ms=round((time.perf_counter() - started) * 1000),
+            status="failed", error_message=self.last_error,
+        )
         raise RuntimeError(self.last_error or str(last_error))

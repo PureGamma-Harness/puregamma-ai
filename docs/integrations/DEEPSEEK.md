@@ -26,6 +26,14 @@ Keep `DEEPSEEK_API_KEY` out of documentation, tests, screenshots, and commits. U
 - Platform paths (Agent chat, streaming, daily reports) disable it with `{"thinking": {"type": "disabled"}}`, which is why `DEEPSEEK_THINKING_MODE=disabled` is the production default.
 - When thinking is enabled, `temperature` and `max_tokens` are not sent: a reasoning budget placed at the cap can consume the whole response and return empty `content`.
 - Requests that carry `tools` must return each prior turn's `reasoning_content` or DeepSeek answers `400`. Thinking is therefore never enabled on a platform path that follows up on a tool call.
+## Flash 1214 streaming and parallel tools
+
+The platform provider records elapsed milliseconds on each logged call, including retry delays. Stream usage comes from the [official completion totals](https://api-docs.deepseek.com/api/create-chat-completion/). The local estimate applies only while a count is missing. A content delta alongside a usage report is never charged twice.
+
+The API Gateway forwards tool fragments in arrival order. Collect each function's arguments by `tool_calls[].index` and pair the result with its original call ID. Wait for `finish_reason=tool_calls` and the final `[DONE]` marker before using any call. Discard partial calls on errors, truncation or filtering. Invalid frames, conflicting IDs and missing terminal events produce `DEEPSEEK_INCOMPLETE_STREAM`. A client must validate each completed function's arguments and permissions. The gateway never executes those functions.
+
+Custom hosts using the DeepSeek plugin must return one streaming choice, a finish reason and the SSE `[DONE]` marker. A separate usage trailer is allowed. The first fragment at each zero-based call index must supply a unique ID, type `function` and a name. Subsequent fragments can omit these fields or repeat the same values. Only a complete JSON object is accepted for each function at `finish_reason=tool_calls`. Send `{}` for no arguments. The plugin holds up to 128 calls with names and IDs of at most 256 characters each, 256 KiB of UTF-8 arguments per call and 1 MiB across the response. These are local validation limits. A `length` or `content_filter` result may contain partial arguments and must never trigger tool execution.
+
 ## Runtime Behavior
 - `packages/agents/llm/provider_factory.py` selects `mock`, `openai`, or `deepseek`.
 - Missing `DEEPSEEK_API_KEY` automatically falls back to `MockLLMProvider`.
