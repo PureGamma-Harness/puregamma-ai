@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
+
 from apps.api.config import Settings
 from packages.gateway.contracts import GatewayProviderError, GatewayStreamEvent
 from packages.gateway.providers.openai_compatible import OfficialOpenAICompatibleProvider
@@ -48,6 +50,47 @@ class DeepSeekGatewayProvider(OfficialOpenAICompatibleProvider):
             "DeepSeek returned an incomplete or invalid chat stream",
             retryable=False,
         )
+
+    def _chat_payload(self, response: httpx.Response) -> dict[str, Any]:
+        """Validate before the shared adapter can default a missing choice to an empty result."""
+        try:
+            payload = super()._chat_payload(response)
+            if not isinstance(payload, dict) or "error" in payload:
+                raise ValueError
+            choices = payload.get("choices")
+            if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+                raise ValueError
+            message = choices[0].get("message")
+            if not isinstance(message, dict) or message.get("role", "assistant") != "assistant":
+                raise ValueError
+            if message.get("content") is not None and not isinstance(message["content"], str):
+                raise ValueError
+            if message.get("function_call") is not None:
+                raise ValueError
+            reason = choices[0].get("finish_reason")
+            calls = message.get("tool_calls")
+            pending: dict[int, _ToolCall] = {}
+            seen_ids: set[str] = set()
+            remaining = _MAX_TOTAL_BYTES
+            if calls is not None:
+                if not isinstance(calls, list) or len(calls) > _MAX_CALLS:
+                    raise ValueError
+                for index, call in enumerate(calls):
+                    # Array position is implicit in complete replies. Keep the wire shape intact.
+                    if not isinstance(call, dict) or call.get("index", index) != index:
+                        raise ValueError
+                    remaining = self._merge_fragment({"index": index, **call}, pending, seen_ids, remaining)
+            self._validate_finish(reason, pending)
+            if reason in ("length", "content_filter"):
+                # No fragments have been sent yet, so partial actions can be withheld entirely.
+                message.pop("tool_calls", None)
+            return payload
+        except (ValueError, RecursionError, GatewayProviderError):
+            raise GatewayProviderError(
+                "DEEPSEEK_INCOMPLETE_COMPLETION",
+                "DeepSeek returned an incomplete or invalid chat completion",
+                retryable=False,
+            ) from None
 
     def _stream_payload(self, data: str) -> dict[str, Any]:
         payload = super()._stream_payload(data)
@@ -110,6 +153,15 @@ class DeepSeekGatewayProvider(OfficialOpenAICompatibleProvider):
         call.arguments.extend(encoded)
         return remaining - len(encoded)
 
+    def _validate_finish(self, reason: Any, pending: dict[int, _ToolCall]) -> None:
+        if reason == "tool_calls":
+            if not pending or max(pending) != len(pending) - 1:
+                raise self._invalid_stream()
+            if not all(call.complete() for call in pending.values()):
+                raise self._invalid_stream()
+        elif reason not in ("stop", "length", "content_filter") or (reason == "stop" and pending):
+            raise self._invalid_stream()
+
     def stream(self, model: str, request: dict[str, Any]) -> Iterator[GatewayStreamEvent]:
         """Keep interleaved tool calls separate. Never synthesize success on EOF."""
         pending: dict[int, _ToolCall] = {}
@@ -124,6 +176,8 @@ class DeepSeekGatewayProvider(OfficialOpenAICompatibleProvider):
                 return
             if finished and (event.delta or event.finish_reason is not None):
                 raise self._invalid_stream()
+            if event.delta.get("function_call") is not None:
+                raise self._invalid_stream()
             calls = event.delta.get("tool_calls")
             if calls is not None:
                 if not isinstance(calls, list):
@@ -132,13 +186,7 @@ class DeepSeekGatewayProvider(OfficialOpenAICompatibleProvider):
                     remaining = self._merge_fragment(fragment, pending, seen_ids, remaining)
             reason = event.finish_reason
             if reason is not None:
-                if reason == "tool_calls":
-                    if not pending or max(pending) != len(pending) - 1:
-                        raise self._invalid_stream()
-                    if not all(call.complete() for call in pending.values()):
-                        raise self._invalid_stream()
-                elif reason not in ("stop", "length", "content_filter") or (reason == "stop" and pending):
-                    raise self._invalid_stream()
+                self._validate_finish(reason, pending)
                 pending.clear()
                 finished = True
             yield event

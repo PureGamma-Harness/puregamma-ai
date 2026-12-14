@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from contextlib import closing, nullcontext
 from typing import Iterator
 
 from sqlalchemy.orm import Session
@@ -9,6 +10,13 @@ from apps.api.config import Settings
 from packages.agents.llm.base import LLMProvider
 from packages.agents.llm.cost_tracker import log_llm_call, redact_text
 from packages.agents.llm.schemas import ChatMessage, LLMResponse, LLMStreamChunk
+
+
+class _IncompleteText(RuntimeError):
+    """The SDK returned no complete text answer. Retrying could repeat a turn."""
+
+    def __init__(self) -> None:
+        super().__init__("DeepSeek returned an incomplete text answer")
 
 
 class DeepSeekProvider(LLMProvider):
@@ -71,6 +79,25 @@ class DeepSeekProvider(LLMProvider):
         value = getattr(details, "reasoning_tokens", None) if details is not None else None
         return int(value or 0)
 
+    @staticmethod
+    def _text_choice(response: object, *, streaming: bool) -> tuple[str, bool]:
+        choices = getattr(response, "choices", None)
+        if choices == [] and streaming and getattr(response, "usage", None) is not None:
+            return "", False
+        if not isinstance(choices, (list, tuple)) or len(choices) != 1:
+            raise _IncompleteText()
+        choice = choices[0]
+        message = getattr(choice, "delta" if streaming else "message", None)
+        reason = getattr(choice, "finish_reason", None)
+        if reason != "stop" and not (streaming and reason is None):
+            raise _IncompleteText()
+        if getattr(message, "tool_calls", None) or getattr(message, "function_call", None):
+            raise _IncompleteText()
+        content = getattr(message, "content", None)
+        if content is not None and not isinstance(content, str):
+            raise _IncompleteText()
+        return content or "", reason == "stop"
+
     def chat(
         self,
         messages: list[ChatMessage],
@@ -100,7 +127,9 @@ class DeepSeekProvider(LLMProvider):
                     messages=[{"role": "system", "content": self._system_prompt(locale)}, *[{"role": message.role, "content": ([{"type": "text", "text": message.content}, *[{"type": "image_url", "image_url": {"url": url}} for url in message.images]] if message.images else message.content)} for message in messages]],
                     **kwargs,
                 )
-                content = response.choices[0].message.content or ""
+                content, _ = self._text_choice(response, streaming=False)
+                if not content.strip():
+                    raise _IncompleteText()
                 usage = getattr(response, "usage", None)
                 reported_prompt = getattr(usage, "prompt_tokens", None)
                 reported_completion = getattr(usage, "completion_tokens", None)
@@ -118,6 +147,8 @@ class DeepSeekProvider(LLMProvider):
             except Exception as exc:
                 last_error = exc
                 self.last_error = redact_text(str(exc))
+                if isinstance(exc, _IncompleteText):
+                    break
                 if attempt < 2:
                     time.sleep(0.2 * (2 ** attempt))
         log_llm_call(
@@ -144,6 +175,8 @@ class DeepSeekProvider(LLMProvider):
                 prompt_tokens = max(1, len(prompt.split()))
                 completion_tokens = 0
                 measured_completion = False
+                finished = False
+                has_text = False
                 client = self._client(timeout=self.settings.agent_request_timeout_ms / 1000)
                 kwargs: dict = {"stream": True, "stream_options": {"include_usage": True}}
                 if not self.settings.deepseek_thinking_enabled:
@@ -153,24 +186,30 @@ class DeepSeekProvider(LLMProvider):
                     kwargs["max_tokens"] = self.settings.agent_max_output_tokens
                 kwargs.update(self._thinking_kwargs())
                 stream = client.chat.completions.create(model=self.model, messages=[{"role": "system", "content": self._system_prompt(locale)}, *[{"role": message.role, "content": ([{"type": "text", "text": message.content}, *[{"type": "image_url", "image_url": {"url": url}} for url in message.images]] if message.images else message.content)} for message in messages]], **kwargs)
-                for chunk in stream:
-                    usage = getattr(chunk, "usage", None)
-                    if usage:
-                        reported_prompt = getattr(usage, "prompt_tokens", None)
-                        reported_completion = getattr(usage, "completion_tokens", None)
-                        if reported_prompt is not None:
-                            prompt_tokens = int(reported_prompt)
-                        if reported_completion is not None:
-                            # Provider totals already include reasoning and any final delta.
-                            completion_tokens = int(reported_completion)
-                            measured_completion = True
-                    choices = getattr(chunk, "choices", []) or []
-                    delta = getattr(choices[0].delta, "content", None) if choices else None
-                    if delta:
-                        yielded = True
-                        if not measured_completion:
-                            completion_tokens += max(1, len(delta.split()))
-                        yield LLMStreamChunk(delta=delta, provider=self.provider_name, model=self.model)
+                with closing(stream) if hasattr(stream, "close") else nullcontext():
+                    for chunk in stream:
+                        usage = getattr(chunk, "usage", None)
+                        if usage:
+                            reported_prompt = getattr(usage, "prompt_tokens", None)
+                            reported_completion = getattr(usage, "completion_tokens", None)
+                            if reported_prompt is not None:
+                                prompt_tokens = int(reported_prompt)
+                            if reported_completion is not None:
+                                # Provider totals already include reasoning and any final delta.
+                                completion_tokens = int(reported_completion)
+                                measured_completion = True
+                        if finished and getattr(chunk, "choices", None):
+                            raise _IncompleteText()
+                        delta, stop = self._text_choice(chunk, streaming=True)
+                        finished = finished or stop  # A usage-only trailer can follow stop.
+                        if delta:
+                            has_text = has_text or bool(delta.strip())
+                            yielded = True
+                            if not measured_completion:
+                                completion_tokens += max(1, len(delta.split()))
+                            yield LLMStreamChunk(delta=delta, provider=self.provider_name, model=self.model)
+                if not finished or not has_text:
+                    raise _IncompleteText()
                 log_llm_call(
                     db, user_id=user_id, provider=self.provider_name, model=self.model,
                     task_type=task_type, locale=locale, prompt=prompt,
@@ -183,6 +222,8 @@ class DeepSeekProvider(LLMProvider):
             except Exception as exc:
                 last_error = exc
                 self.last_error = redact_text(str(exc))
+                if isinstance(exc, _IncompleteText):
+                    break
                 if attempt < 2 and not yielded:
                     time.sleep(0.2 * (2 ** attempt))
         log_llm_call(

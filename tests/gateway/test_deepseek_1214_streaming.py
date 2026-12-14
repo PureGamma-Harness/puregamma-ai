@@ -88,6 +88,7 @@ def test_gateway_allows_usage_only_trailer(monkeypatch, reason):
     [_chunk(reason="tool_calls"), "[DONE]"],
     [_chunk(reason="stop"), _chunk(_start(0, "first")), "[DONE]"],
     [_chunk(reason="aborted"), "[DONE]"],
+    [{"choices": [{"delta": {"function_call": {"name": "legacy"}}, "finish_reason": "stop"}]}, "[DONE]"],
     [{"error": {"message": "sensitive-detail"}}, "[DONE]"],
 ])
 def test_gateway_incomplete_call_never_yields_success(monkeypatch, frames):
@@ -112,7 +113,7 @@ def test_agent_usage_and_elapsed_time(monkeypatch, reported, expected):
         calls.append(kwargs)
         return iter([SimpleNamespace(
             usage=SimpleNamespace(prompt_tokens=0, completion_tokens=reported),
-            choices=[SimpleNamespace(delta=SimpleNamespace(content="two words"))],
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="two words"), finish_reason="stop")],
         )])
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
@@ -139,7 +140,7 @@ def test_non_streamed_zero_counts_and_retry_latency(monkeypatch):
             raise TimeoutError("retry")
         return SimpleNamespace(
             usage=SimpleNamespace(prompt_tokens=0, completion_tokens=0),
-            choices=[SimpleNamespace(message=SimpleNamespace(content="response"))],
+            choices=[SimpleNamespace(message=SimpleNamespace(content="response"), finish_reason="stop")],
         )
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
