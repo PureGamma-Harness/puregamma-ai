@@ -93,6 +93,12 @@ class OfficialOpenAICompatibleProvider(GatewayProvider):
             raw=payload,
         )
 
+    def _stream_payload(self, data: str) -> dict[str, Any] | None:
+        try:
+            return json.loads(data)
+        except json.JSONDecodeError:
+            return None
+
     def stream(self, model: str, request: dict[str, Any]) -> Iterator[GatewayStreamEvent]:
         try:
             with httpx.Client(timeout=self.timeout_seconds) as client:
@@ -106,9 +112,8 @@ class OfficialOpenAICompatibleProvider(GatewayProvider):
                         if data == "[DONE]":
                             yield GatewayStreamEvent(done=True)
                             return
-                        try:
-                            payload = json.loads(data)
-                        except json.JSONDecodeError:
+                        payload = self._stream_payload(data)
+                        if payload is None:
                             continue
                         choices = payload.get("choices") or []
                         choice = choices[0] if choices else {}
