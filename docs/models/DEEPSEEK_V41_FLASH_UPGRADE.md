@@ -14,8 +14,9 @@ Thinking mode: <https://api-docs.deepseek.com/guides/thinking_mode>
 | --- | --- |
 | Display name (what users see) | `DeepSeek V4.1 Flash` |
 | Official API model name (what we send) | `deepseek-flash` |
-| Retired names still accepted upstream | `deepseek-v4-flash`, `deepseek-v4-flash-0731`, `deepseek-v4-flash-vision-exp` |
-| Retirement scheduled | `deepseek-v4-pro` routes to V4.1 Flash from 2026-09-14 12:00 Beijing time |
+| Legacy names normalised by PG | `deepseek-v4-flash`, `deepseek-v4-flash-0731`, `deepseek-v4-flash-vision-exp` |
+| [Official Flash update](https://api-docs.deepseek.com/updates/) | `DeepSeek-V4.1-Flash-1214` as of 2026-12-14 |
+| Independent model | `deepseek-v4-pro` remains separate |
 | Context / output limit | 1,048,576 / 393,216 tokens |
 
 **Never** build a model id from the display name. `deepseek-v4.1-flash` does not

@@ -282,6 +282,9 @@ Services:
 Production deployment uses `docker compose -f docker-compose.production.yml up -d --build` with non-root images, a Next.js standalone web image, Caddy TLS, systemd units, and validation via `scripts/production-smoke.sh`. See [Deployment Overview](./docs/deployment/DEPLOYMENT_OVERVIEW.md) and [Production Checklist](./docs/deployment/PRODUCTION_CHECKLIST.md).
 
 ## AI API Gateway
+
+[DeepSeek V4.1 Flash 1214](docs/integrations/DEEPSEEK.md) uses the same official `deepseek-flash` route. Check the gateway catalog for local availability.
+
 PureGamma exposes a first-party OpenAI-compatible API for paid users:
 ```python
 from openai import OpenAI

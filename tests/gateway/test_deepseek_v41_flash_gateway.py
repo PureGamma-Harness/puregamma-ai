@@ -51,11 +51,21 @@ def test_retired_flash_names_are_aliases_of_the_same_upstream_model(deepseek_mod
 
 
 def test_v4_pro_remains_its_own_upstream_model(deepseek_models):
-    """V4 Pro must not be rewritten before DeepSeek's announced cut-over."""
+    """Pro remains independent of the rolling Flash release."""
     pro = deepseek_models["deepseek-v4-pro"]
 
     assert pro.provider_model_id == "deepseek-v4-pro"
-    assert "2026-09-14" in str(pro.metadata.get("retirement_scheduled", ""))
+    assert "retirement_scheduled" not in pro.metadata
+    assert "alias_target" not in pro.metadata
+
+
+@pytest.mark.parametrize("public_id", ["deepseek-flash", "deepseek-v4-flash"])
+def test_1214_is_release_metadata_only(deepseek_models, public_id):
+    model = deepseek_models[public_id]
+    assert model.metadata["alias_target"] == "DeepSeek-V4.1-Flash-1214"
+    assert model.provider_model_id == "deepseek-flash"
+    assert model.capabilities["vision"] is True
+    assert model.capabilities["tool_calling"] is True
 
 
 def test_other_vendors_keep_their_own_models():
@@ -150,6 +160,7 @@ def test_public_catalog_reports_setup_required_without_approved_pricing(db):
 
     flash = catalog[DEEPSEEK_MODEL_FLASH]
     assert flash["provider_model_id"] == DEEPSEEK_MODEL_FLASH
+    assert flash["metadata"]["alias_target"] == "DeepSeek-V4.1-Flash-1214"
     assert flash["availability"] == "setup_required"
     assert flash["availability"] != "available"
     # Peak/off-peak must be visible to API customers, not hidden.
